@@ -21,6 +21,7 @@ export function createChatModel(temperature: number): ChatOpenAI {
     openAIApiKey: getLlmApiKey()!,
     modelName: process.env.OPENAI_MODEL || "gpt-4o-mini",
     temperature,
+    maxRetries: 1,
     configuration: baseConfiguration(),
   });
 
@@ -38,6 +39,7 @@ export function createEmbeddings(): OpenAIEmbeddings {
   return new OpenAIEmbeddings({
     openAIApiKey: getLlmApiKey()!,
     modelName: process.env.OPENAI_EMBEDDING_MODEL || "text-embedding-3-small",
+    maxRetries: 1,
     // So envia "dimensions" quando configurado, mantendo o padrao OpenAI intacto
     dimensions: process.env.EMBEDDING_DIMENSIONS
       ? getEmbeddingDimensions()

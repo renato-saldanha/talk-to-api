@@ -49,11 +49,13 @@ describe("llm-config", () => {
       openAIApiKey: "key",
       modelName: "gpt-4o-mini",
       temperature: 0.7,
+      maxRetries: 1,
       configuration: undefined,
     });
     expect(OpenAIEmbeddings).toHaveBeenCalledWith({
       openAIApiKey: "key",
       modelName: "text-embedding-3-small",
+      maxRetries: 1,
       dimensions: undefined,
       configuration: undefined,
     });
