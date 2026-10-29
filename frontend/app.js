@@ -174,6 +174,26 @@ function addMessage(role, content) {
     chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
+const STATUS_PT = {
+    active: 'Ativa',
+    expired: 'Expirada',
+    qualified: 'Qualificada',
+    rejected: 'Rejeitada'
+};
+
+const STAGE_PT = {
+    collect_name: 'Coletando nome',
+    collect_birth_date: 'Coletando data de nascimento',
+    collect_weight_loss_reason: 'Coletando motivo',
+    qualified: 'Qualificada',
+    rejected: 'Rejeitada'
+};
+
+function formatBirthDate(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || '');
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : (value || '-');
+}
+
 function updateConversationInfo(conversation) {
     if (!conversation) {
         resetConversationInfo();
@@ -182,16 +202,17 @@ function updateConversationInfo(conversation) {
     
     // Update status badge
     const status = conversation.status || 'unknown';
-    statusBadge.textContent = status;
+    const statusLabel = STATUS_PT[status] || status;
+    statusBadge.textContent = statusLabel;
     statusBadge.className = 'status-badge ' + status;
     
     // Update info panel
-    conversationStatus.textContent = status;
-    funnelStep.textContent = conversation.funnelStep || '-';
+    conversationStatus.textContent = statusLabel;
+    funnelStep.textContent = STAGE_PT[conversation.funnelStep] || conversation.funnelStep || '-';
     
     const variables = conversation.variables || {};
     conversationName.textContent = variables.name || '-';
-    conversationBirthDate.textContent = variables.birthDate || '-';
+    conversationBirthDate.textContent = formatBirthDate(variables.birthDate);
     conversationReason.textContent = variables.weightLossReason || '-';
 }
 
