@@ -17,12 +17,21 @@ export function getEmbeddingDimensions(): number {
 }
 
 export function createChatModel(temperature: number): ChatOpenAI {
-  return new ChatOpenAI({
+  const model = new ChatOpenAI({
     openAIApiKey: getLlmApiKey()!,
     modelName: process.env.OPENAI_MODEL || "gpt-4o-mini",
     temperature,
     configuration: baseConfiguration(),
   });
+
+  // O cliente envia penalidades zeradas por padrao; provedores compativeis
+  // (ex.: Gemini) recusam esses parametros com 400.
+  if (baseConfiguration()) {
+    (model as any).frequencyPenalty = undefined;
+    (model as any).presencePenalty = undefined;
+  }
+
+  return model;
 }
 
 export function createEmbeddings(): OpenAIEmbeddings {

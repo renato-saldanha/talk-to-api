@@ -33,6 +33,14 @@ describe("llm-config", () => {
     expect(getLlmApiKey()).toBe("llm-key");
   });
 
+  it("nao envia penalidades quando usa um provedor compativel", () => {
+    process.env.OPENAI_BASE_URL = "https://exemplo.test/v1/";
+    const model: any = createChatModel(0.7);
+
+    expect(model.frequencyPenalty).toBeUndefined();
+    expect(model.presencePenalty).toBeUndefined();
+  });
+
   it("keeps OpenAI defaults", () => {
     createChatModel(0.7);
     createEmbeddings();
