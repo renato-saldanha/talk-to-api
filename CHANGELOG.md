@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Provedor de LLM e embeddings configurável por `OPENAI_BASE_URL` (alias `LLM_BASE_URL`) e `EMBEDDING_DIMENSIONS`; uso do Gemini (plano gratuito) documentado no README.
+- Deploy na Vercel (demonstração pública): `vercel.json`, script `vercel-build`, frontend estático servido pela aplicação, `npm run seed:pinecone`.
+- Proteção da rota de mensagens: limite de 500 caracteres, limites por IP e diário global (`DEMO_MODE=1`, tabela `usage_counters`), respostas `429`/`503` em português para cota excedida ou chave ausente.
+- Frontend: faixa "Modo demonstração", número de telefone fictício por visitante e botão "Nova conversa".
+
+### Changed
+- Nós do agente usam `ChatOpenAI` (chat completions) em vez do endpoint de completions legado.
+- Dimensão do índice Pinecone vem de `EMBEDDING_DIMENSIONS` (padrão 1536); o seed valida a dimensão de índices existentes.
+- Clientes Pinecone e de embeddings são criados sob demanda, e na Vercel a aplicação sobe sem as chaves dos provedores.
+- Erros de chave/cota dos provedores deixam de ser engolidos (antes viravam resposta genérica ou lead rejeitado).
+
 ## [1.0.3] - 2026-01-29
 
 ### Added

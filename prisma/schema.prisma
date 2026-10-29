@@ -49,3 +49,11 @@ model Message {
 
   @@map("messages")
 }
+
+model UsageCounter {
+  key       String   @id
+  count     Int      @default(0)
+  updatedAt DateTime @default(now())
+
+  @@map("usage_counters")
+}

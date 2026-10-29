@@ -8,6 +8,9 @@
 </head>
 <body>
     <div class="container">
+        <div class="demo-banner" id="demoBanner" hidden>
+            <strong>Modo demonstração</strong> — dados fictícios, mensagens limitadas por IP e por dia. Não informe dados pessoais reais.
+        </div>
         <div class="header">
             <h1>💬 WhatsApp API - Test Interface</h1>
             <div class="status-indicator" id="statusIndicator">
@@ -25,6 +28,7 @@
                 <input type="text" id="apiUrl" placeholder="http://localhost:8000" value="http://localhost:8000">
             </div>
             <button id="checkStatusBtn" class="btn btn-secondary">Verificar Status</button>
+            <button id="newConversationBtn" class="btn btn-secondary">Nova conversa</button>
         </div>
 
         <div class="chat-container">
@@ -34,7 +38,7 @@
                 </div>
             </div>
             <div class="chat-input-container">
-                <textarea id="messageInput" placeholder="Digite sua mensagem..." rows="2"></textarea>
+                <textarea id="messageInput" placeholder="Digite sua mensagem..." rows="2" maxlength="500"></textarea>
                 <button id="sendBtn" class="btn btn-primary">Enviar</button>
             </div>
         </div>

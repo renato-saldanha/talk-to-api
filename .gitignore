@@ -5,6 +5,9 @@ node_modules
 dist
 coverage
 
+# Vercel
+.vercel
+
 # Environment (do not commit secrets)
 .env
 .env.local

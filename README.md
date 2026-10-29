@@ -25,7 +25,7 @@ Tudo é executado automaticamente:
 - **PostgreSQL** – Banco de dados (Docker Compose)
 - **Prisma** – ORM
 - **LangGraph** – Agente de conversação
-- **OpenAI** – LLM (gpt-4o-mini)
+- **OpenAI** – LLM (gpt-4o-mini) e embeddings; também funciona com o Gemini (plano gratuito) via API compatível
 - **Pinecone** – Vector database para RAG
 
 ## Estrutura do projeto
@@ -41,7 +41,7 @@ src/
 ├── core/                # Configuração, database (Prisma), env-validator
 ├── health/              # Health check
 ├── services/            # RAG, sessão, conversation, pinecone-seed
-├── scripts/             # seed-pinecone (executado pelo entrypoint)
+├── scripts/             # seed-pinecone (entrypoint do Docker ou `npm run seed:pinecone`)
 └── main.ts
 ```
 
@@ -117,9 +117,11 @@ Copie `.env.example` para `.env` e configure:
 
 - `PORT` – Porta da API (padrão: 8000; usado pelo Docker)
 - `DATABASE_URL` – URL de conexão PostgreSQL
-- `OPENAI_API_KEY` – Chave da API OpenAI
-- `OPENAI_MODEL` – Modelo OpenAI (padrão: gpt-4o-mini)
+- `OPENAI_API_KEY` – Chave da API OpenAI (ou do Gemini, veja abaixo)
+- `OPENAI_BASE_URL` – URL base de uma API compatível com a OpenAI (opcional; alias `LLM_BASE_URL`; padrão: OpenAI)
+- `OPENAI_MODEL` – Modelo de chat (padrão: gpt-4o-mini)
 - `OPENAI_EMBEDDING_MODEL` – Modelo de embeddings (padrão: text-embedding-3-small)
+- `EMBEDDING_DIMENSIONS` – Dimensão dos embeddings e do índice Pinecone (padrão: 1536)
 - `PINECONE_API_KEY` – Chave da API Pinecone
 - `PINECONE_INDEX_NAME` – Nome do índice Pinecone
 - `PINECONE_ENVIRONMENT` – Ambiente Pinecone
@@ -127,6 +129,69 @@ Copie `.env.example` para `.env` e configure:
 - `RAG_QUALIFIED_SCORE_THRESHOLD` – Threshold para qualificação (padrão: 0.75)
 - `SKIP_PINECONE_SEED` – Pular seed do Pinecone (0 ou 1, padrão: 0)
 - `FRONTEND_URL` – URL do frontend para CORS (opcional; padrão: `http://localhost:3000`)
+- `DEMO_MODE` – `1` ativa os limites de uso da demonstração pública (padrão: 0)
+- `RATE_LIMIT_IP_PER_MINUTE`, `RATE_LIMIT_IP_PER_DAY`, `RATE_LIMIT_DAILY_TOTAL` – limites do modo demonstração (padrões: 6, 60 e 300)
+
+## Usar Gemini (plano gratuito)
+
+A API compatível com a OpenAI do Gemini aceita chat completions e embeddings, então basta configurar o `.env` (ou as variáveis do ambiente); o código não muda. Os padrões continuam sendo OpenAI.
+
+```env
+OPENAI_API_KEY=<chave do Google AI Studio>
+OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+OPENAI_MODEL=gemini-3.5-flash-lite
+OPENAI_EMBEDDING_MODEL=gemini-embedding-001
+EMBEDDING_DIMENSIONS=768
+```
+
+- Crie a chave em https://aistudio.google.com/apikey (não exige cartão). Os modelos acima têm camada gratuita; os limites por minuto e por dia aparecem no AI Studio e são aplicados por projeto. Se a cota estourar, a API responde `429` com mensagem em português.
+- Alternativas gratuitas de chat: `gemini-3.1-flash-lite` e `gemini-3.8-flash`. Para embeddings também existe `gemini-embedding-2`.
+- `gemini-embedding-001` gera 3072 dimensões por padrão e aceita de 128 a 3072 (recomendados: 768, 1536 e 3072). `EMBEDDING_DIMENSIONS` é enviado como `dimensions` nas chamadas de embeddings e define a dimensão do índice Pinecone criado pelo seed.
+- Embeddings de modelos diferentes não são comparáveis: ao trocar de provedor ou de dimensão, use outro `PINECONE_INDEX_NAME` (ou apague o índice) e rode o seed novamente. O seed falha com mensagem clara se o índice existente tiver outra dimensão.
+- A escala das similaridades muda entre modelos. Se o resultado da qualificação não fizer sentido, ajuste `RAG_QUALIFIED_SCORE_THRESHOLD`.
+- No Docker, `OPENAI_BASE_URL` e `EMBEDDING_DIMENSIONS` são repassados pelo `docker-compose.yml`.
+
+## Deploy na Vercel (demonstração pública)
+
+O projeto roda na Vercel (plano gratuito) como uma Vercel Function NestJS, com PostgreSQL da Neon e o frontend estático (`frontend/`) servido pela própria aplicação na mesma origem.
+
+1. `vercel link` e `vercel integration add neon --billing-plan free_v3` (provisiona `DATABASE_URL` e `DATABASE_URL_UNPOOLED`).
+2. Aplique as migrations a partir da sua máquina, usando a conexão direta:
+   ```bash
+   vercel env pull .env.production.local --environment=production
+   DATABASE_URL="<valor de DATABASE_URL_UNPOOLED>" npx prisma migrate deploy
+   ```
+3. Cadastre as variáveis (`vercel env add NOME production`): `OPENAI_API_KEY`, `PINECONE_API_KEY`, `PINECONE_INDEX_NAME`, `PINECONE_ENVIRONMENT` (use `aws-us-east-1`: o plano Starter do Pinecone só cria índices serverless na AWS us-east-1), `DEMO_MODE=1` e, para o Gemini, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_EMBEDDING_MODEL` e `EMBEDDING_DIMENSIONS`.
+4. Popule o Pinecone (não há entrypoint na Vercel). Com as variáveis em um `.env` local (ignorado pelo git, por exemplo via `vercel env pull .env --environment=production`):
+   ```bash
+   npm run seed:pinecone
+   ```
+5. `vercel deploy --prod`.
+
+Roteiro de teste da conversa completa (troque `URL` pela URL do deploy):
+
+```bash
+URL=https://<seu-projeto>.vercel.app; P=5511900000042
+msg() { curl -s -X POST "$URL/conversations/$P/messages" -H 'content-type: application/json' -d "{\"content\":\"$1\"}"; echo; }
+msg "Oi"                                                     # pede o nome
+msg "Meu nome é Maria Silva"                                 # pede a data de nascimento
+msg "15/03/1990"                                             # pede o motivo
+msg "Preciso fazer cirurgia e o médico exigiu perder peso"   # motivo forte: qualified
+curl -s "$URL/conversations/$P/status"; echo
+```
+
+Para ver o caminho `rejected`, use outro número e o motivo "Quero ficar mais bonita".
+
+Sem as chaves, a aplicação sobe, `GET /health` responde `200` e `POST /conversations/:phone/messages` responde `503` com mensagem clara.
+
+**Proteções da rota pública** (`POST /conversations/:phoneNumber/messages`):
+
+- Mensagem com no máximo 500 caracteres (`400` acima disso).
+- Com `DEMO_MODE=1`: limite por IP por minuto e por dia (`429`) e limite diário global (`503`). Os contadores ficam na tabela `usage_counters` do PostgreSQL, atualizados de forma atômica. O limite global é aproximado: o dia é UTC (a cota do Gemini zera à meia-noite do Pacífico), cada mensagem usa 2 chamadas de chat e 1 de embeddings, e o IP vem dos cabeçalhos da Vercel.
+- Cota do provedor excedida: `429`; chave ausente ou inválida: `503`. Em ambos os casos a mensagem não é salva como rejeição do lead.
+- O frontend exibe a faixa "Modo demonstração" quando não está em `localhost` e gera um número de telefone fictício por visitante.
+
+O NestJS serve `frontend/` (quando a pasta existe) com `useStaticAssets`; no `docker-compose` o frontend continua sendo servido pelo nginx.
 
 ## Desenvolvimento
 

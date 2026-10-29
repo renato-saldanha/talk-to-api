@@ -6,15 +6,19 @@ import {
   Body,
   HttpException,
   HttpStatus,
+  UseGuards,
 } from "@nestjs/common";
 import { ConversationsService } from "./conversations.service";
 import { CreateMessageDto } from "./dto/create-message.dto";
+import { MessageProtectionGuard } from "./message-protection.guard";
+import { mapProviderError } from "../core/provider-errors";
 
 @Controller("conversations")
 export class ConversationsController {
   constructor(private readonly conversationsService: ConversationsService) {}
 
   @Post(":phoneNumber/messages")
+  @UseGuards(MessageProtectionGuard)
   async createMessage(
     @Param("phoneNumber") phoneNumber: string,
     @Body() createMessageDto: CreateMessageDto,
@@ -25,9 +29,12 @@ export class ConversationsController {
         createMessageDto.content,
       );
     } catch (error) {
-      throw new HttpException(
-        error.message || "Internal server error",
-        HttpStatus.INTERNAL_SERVER_ERROR,
+      throw (
+        mapProviderError(error) ||
+        new HttpException(
+          error.message || "Internal server error",
+          HttpStatus.INTERNAL_SERVER_ERROR,
+        )
       );
     }
   }

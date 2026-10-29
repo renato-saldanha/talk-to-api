@@ -1,6 +1,16 @@
 // Configuration
-let API_URL = 'http://localhost:8000';
-let currentPhoneNumber = '5511999999999';
+// Local (docker-compose ou arquivo): API em localhost:8000.
+// Hospedado (ex.: Vercel): API na mesma origem, em modo demonstracao.
+const IS_LOCAL = ['localhost', '127.0.0.1', ''].includes(window.location.hostname);
+const IS_DEMO = !IS_LOCAL;
+let API_URL = IS_LOCAL ? 'http://localhost:8000' : window.location.origin;
+let currentPhoneNumber = IS_DEMO ? randomPhoneNumber() : '5511999999999';
+
+// Numero ficticio por visitante, para que conversas finalizadas de outras pessoas nao interfiram
+function randomPhoneNumber() {
+    const digits = Array.from({ length: 8 }, () => Math.floor(Math.random() * 10)).join('');
+    return `55119${digits}`;
+}
 
 // DOM Elements
 const phoneNumberInput = document.getElementById('phoneNumber');
@@ -8,6 +18,7 @@ const apiUrlInput = document.getElementById('apiUrl');
 const messageInput = document.getElementById('messageInput');
 const sendBtn = document.getElementById('sendBtn');
 const checkStatusBtn = document.getElementById('checkStatusBtn');
+const newConversationBtn = document.getElementById('newConversationBtn');
 const chatMessages = document.getElementById('chatMessages');
 const statusBadge = document.getElementById('statusBadge');
 const conversationStatus = document.getElementById('conversationStatus');
@@ -20,6 +31,10 @@ const conversationReason = document.getElementById('conversationReason');
 document.addEventListener('DOMContentLoaded', () => {
     phoneNumberInput.value = currentPhoneNumber;
     apiUrlInput.value = API_URL;
+
+    if (IS_DEMO) {
+        document.getElementById('demoBanner').hidden = false;
+    }
     
     phoneNumberInput.addEventListener('change', (e) => {
         currentPhoneNumber = e.target.value;
@@ -31,6 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     sendBtn.addEventListener('click', sendMessage);
     checkStatusBtn.addEventListener('click', checkStatus);
+    newConversationBtn.addEventListener('click', newConversation);
     
     messageInput.addEventListener('keypress', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
@@ -96,6 +112,14 @@ async function sendMessage() {
         setLoading(false);
         messageInput.focus();
     }
+}
+
+function newConversation() {
+    currentPhoneNumber = randomPhoneNumber();
+    phoneNumberInput.value = currentPhoneNumber;
+    chatMessages.innerHTML = '';
+    addMessage('system', 'Nova conversa iniciada. Digite uma mensagem para começar.');
+    resetConversationInfo();
 }
 
 async function checkStatus() {

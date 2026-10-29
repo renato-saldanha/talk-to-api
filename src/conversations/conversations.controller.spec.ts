@@ -3,6 +3,7 @@ import { ConversationsController } from "./conversations.controller";
 import { ConversationsService } from "./conversations.service";
 import { HttpException, HttpStatus } from "@nestjs/common";
 import { Status, FunnelStep } from "@prisma/client";
+import { MessageProtectionGuard } from "./message-protection.guard";
 
 describe("ConversationsController", () => {
   let controller: ConversationsController;
@@ -20,7 +21,10 @@ describe("ConversationsController", () => {
           },
         },
       ],
-    }).compile();
+    })
+      .overrideGuard(MessageProtectionGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<ConversationsController>(ConversationsController);
     service = module.get<ConversationsService>(ConversationsService);
@@ -95,5 +99,25 @@ describe("ConversationsController", () => {
     await expect(controller.getStatus("5511999999999")).rejects.toThrow(
       new HttpException("Conversation not found", HttpStatus.NOT_FOUND),
     );
+  });
+
+  it("should map provider quota errors to 429", async () => {
+    jest
+      .spyOn(service, "processMessage")
+      .mockRejectedValue(Object.assign(new Error("quota"), { status: 429 }));
+
+    await expect(
+      controller.createMessage("5511999999999", { content: "Oi" }),
+    ).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
+  });
+
+  it("should map provider auth errors to 503", async () => {
+    jest
+      .spyOn(service, "processMessage")
+      .mockRejectedValue(Object.assign(new Error("bad key"), { status: 401 }));
+
+    await expect(
+      controller.createMessage("5511999999999", { content: "Oi" }),
+    ).rejects.toMatchObject({ status: HttpStatus.SERVICE_UNAVAILABLE });
   });
 });
