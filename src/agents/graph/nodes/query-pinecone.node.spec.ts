@@ -102,4 +102,23 @@ describe("queryPineconeNode", () => {
 
     expect(result.qualified).toBe(false);
   });
+
+  it("should rethrow provider quota errors", async () => {
+    const state: ConversationState = {
+      phoneNumber: "5511999999999",
+      messages: [],
+      name: "John",
+      birthDate: "1990-01-01",
+      weightLossReason: "Health reasons",
+      qualified: null,
+      funnelStep: FunnelStep.collect_weight_loss_reason,
+    };
+    jest
+      .spyOn(ragService, "isQualified")
+      .mockRejectedValue(Object.assign(new Error("quota"), { status: 429 }));
+
+    await expect(queryPineconeNode(state, ragService)).rejects.toMatchObject({
+      status: 429,
+    });
+  });
 });

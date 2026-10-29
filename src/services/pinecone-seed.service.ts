@@ -1,12 +1,13 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { Pinecone } from "@pinecone-database/pinecone";
 import { OpenAIEmbeddings } from "@langchain/openai";
+import { createEmbeddings, getEmbeddingDimensions } from "../core/llm-config";
 
 @Injectable()
 export class PineconeSeedService {
   private readonly logger = new Logger(PineconeSeedService.name);
-  private pinecone: Pinecone;
-  private embeddings: OpenAIEmbeddings;
+  private pinecone?: Pinecone;
+  private embeddings?: OpenAIEmbeddings;
   private indexName: string;
   private environment: string;
 
@@ -19,15 +20,25 @@ export class PineconeSeedService {
   ];
 
   constructor() {
-    this.pinecone = new Pinecone({
-      apiKey: process.env.PINECONE_API_KEY!,
-    });
     this.indexName = process.env.PINECONE_INDEX_NAME!;
     this.environment = process.env.PINECONE_ENVIRONMENT || "gcp-starter";
-    this.embeddings = new OpenAIEmbeddings({
-      openAIApiKey: process.env.OPENAI_API_KEY!,
-      modelName: process.env.OPENAI_EMBEDDING_MODEL || "text-embedding-3-small",
-    });
+  }
+
+  // Clientes criados sob demanda: sem chaves a aplicacao ainda sobe
+  private getPinecone(): Pinecone {
+    if (!this.pinecone) {
+      this.pinecone = new Pinecone({
+        apiKey: process.env.PINECONE_API_KEY!,
+      });
+    }
+    return this.pinecone;
+  }
+
+  private getEmbeddings(): OpenAIEmbeddings {
+    if (!this.embeddings) {
+      this.embeddings = createEmbeddings();
+    }
+    return this.embeddings;
   }
 
   async seed(): Promise<void> {
@@ -42,7 +53,7 @@ export class PineconeSeedService {
 
       await this.ensureIndexExists();
 
-      const index = this.pinecone.index(this.indexName);
+      const index = this.getPinecone().index(this.indexName);
       const stats = await index.describeIndexStats();
 
       if (stats.totalRecordCount && stats.totalRecordCount > 0) {
@@ -57,7 +68,7 @@ export class PineconeSeedService {
       const vectors = [];
       for (let i = 0; i < this.strongReasons.length; i++) {
         const reason = this.strongReasons[i];
-        const embedding = await this.embeddings.embedQuery(reason);
+        const embedding = await this.getEmbeddings().embedQuery(reason);
 
         vectors.push({
           id: `reason-${i + 1}`,
@@ -90,7 +101,7 @@ export class PineconeSeedService {
 
   private async ensureIndexExists(): Promise<void> {
     try {
-      const indexList = await this.pinecone.listIndexes();
+      const indexList = await this.getPinecone().listIndexes();
       const indexExists = indexList.indexes?.some(
         (idx) => idx.name === this.indexName,
       );
@@ -100,10 +111,11 @@ export class PineconeSeedService {
         this.logger.log(
           `Creating index: ${this.indexName} (${cloud}/${region})`,
         );
-        await this.pinecone.createIndex({
+        await this.getPinecone().createIndex({
           name: this.indexName,
-          dimension: 1536,
+          dimension: getEmbeddingDimensions(),
           metric: "cosine",
+          waitUntilReady: true,
           spec: {
             serverless: {
               cloud,
@@ -115,6 +127,15 @@ export class PineconeSeedService {
         this.logger.log("Waiting for index to be ready...");
         await new Promise((resolve) => setTimeout(resolve, 10000));
       } else {
+        const description = await this.getPinecone().describeIndex(
+          this.indexName,
+        );
+        const expected = getEmbeddingDimensions();
+        if (description?.dimension && description.dimension !== expected) {
+          throw new Error(
+            `Index ${this.indexName} has dimension ${description.dimension}, but EMBEDDING_DIMENSIONS is ${expected}. Delete the index or use another PINECONE_INDEX_NAME.`,
+          );
+        }
         this.logger.log(`Index ${this.indexName} already exists`);
       }
     } catch (error) {

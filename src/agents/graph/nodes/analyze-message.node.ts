@@ -1,14 +1,11 @@
 import { ConversationState } from "../../state/conversation-state";
-import { OpenAI } from "@langchain/openai";
+import { createChatModel } from "../../../core/llm-config";
+import { isProviderError } from "../../../core/provider-errors";
 
 export async function analyzeMessageNode(
   state: ConversationState,
 ): Promise<Partial<ConversationState>> {
-  const llm = new OpenAI({
-    openAIApiKey: process.env.OPENAI_API_KEY!,
-    modelName: process.env.OPENAI_MODEL || "gpt-4o-mini",
-    temperature: 0.7,
-  });
+  const llm = createChatModel(0.7);
 
   const lastMessage = state.messages[state.messages.length - 1];
   const prompt = `Analise a mensagem do usuário e extraia as informações relevantes.
@@ -53,6 +50,9 @@ Retorne SOMENTE JSON válido, sem outro texto.`;
       };
     }
   } catch (error) {
+    if (isProviderError(error)) {
+      throw error;
+    }
     console.error("Error analyzing message:", error);
   }
 

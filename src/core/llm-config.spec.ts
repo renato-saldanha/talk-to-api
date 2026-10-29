@@ -1,0 +1,87 @@
+import { ChatOpenAI, OpenAIEmbeddings } from "@langchain/openai";
+import {
+  createChatModel,
+  createEmbeddings,
+  getEmbeddingDimensions,
+} from "./llm-config";
+
+jest.mock("@langchain/openai");
+
+describe("llm-config", () => {
+  const originalEnv = process.env;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env = { ...originalEnv, OPENAI_API_KEY: "key" };
+    delete process.env.OPENAI_BASE_URL;
+    delete process.env.LLM_BASE_URL;
+    delete process.env.OPENAI_MODEL;
+    delete process.env.OPENAI_EMBEDDING_MODEL;
+    delete process.env.EMBEDDING_DIMENSIONS;
+  });
+
+  afterAll(() => {
+    process.env = originalEnv;
+  });
+
+  it("keeps OpenAI defaults", () => {
+    createChatModel(0.7);
+    createEmbeddings();
+
+    expect(ChatOpenAI).toHaveBeenCalledWith({
+      openAIApiKey: "key",
+      modelName: "gpt-4o-mini",
+      temperature: 0.7,
+      configuration: undefined,
+    });
+    expect(OpenAIEmbeddings).toHaveBeenCalledWith({
+      openAIApiKey: "key",
+      modelName: "text-embedding-3-small",
+      dimensions: undefined,
+      configuration: undefined,
+    });
+    expect(getEmbeddingDimensions()).toBe(1536);
+  });
+
+  it("uses base URL, models and dimensions from the environment", () => {
+    process.env.OPENAI_BASE_URL =
+      "https://generativelanguage.googleapis.com/v1beta/openai/";
+    process.env.OPENAI_MODEL = "gemini-3.5-flash-lite";
+    process.env.OPENAI_EMBEDDING_MODEL = "gemini-embedding-001";
+    process.env.EMBEDDING_DIMENSIONS = "768";
+
+    createChatModel(0.8);
+    createEmbeddings();
+
+    expect(ChatOpenAI).toHaveBeenCalledWith(
+      expect.objectContaining({
+        modelName: "gemini-3.5-flash-lite",
+        temperature: 0.8,
+        configuration: {
+          baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
+        },
+      }),
+    );
+    expect(OpenAIEmbeddings).toHaveBeenCalledWith(
+      expect.objectContaining({
+        modelName: "gemini-embedding-001",
+        dimensions: 768,
+      }),
+    );
+    expect(getEmbeddingDimensions()).toBe(768);
+  });
+
+  it("accepts LLM_BASE_URL as an alias and ignores invalid dimensions", () => {
+    process.env.LLM_BASE_URL = "https://example.test/v1";
+    process.env.EMBEDDING_DIMENSIONS = "abc";
+
+    createChatModel(0.7);
+
+    expect(ChatOpenAI).toHaveBeenCalledWith(
+      expect.objectContaining({
+        configuration: { baseURL: "https://example.test/v1" },
+      }),
+    );
+    expect(getEmbeddingDimensions()).toBe(1536);
+  });
+});

@@ -15,9 +15,24 @@ export function validateEnvironment(): void {
     }
   }
 
-  if (missingVars.length > 0) {
+  // Na Vercel a aplicacao sobe mesmo sem as chaves dos provedores (a rota de
+  // mensagens responde 503 com mensagem clara); apenas o banco e obrigatorio.
+  const onVercel = !!process.env.VERCEL;
+  const criticalMissing = onVercel
+    ? missingVars.filter((name) => name === "DATABASE_URL")
+    : missingVars;
+
+  if (onVercel && missingVars.length > criticalMissing.length) {
+    console.warn(
+      `Missing environment variables (provider routes will return 503): ${missingVars
+        .filter((name) => !criticalMissing.includes(name))
+        .join(", ")}`,
+    );
+  }
+
+  if (criticalMissing.length > 0) {
     throw new Error(
-      `Missing required environment variables: ${missingVars.join(", ")}`,
+      `Missing required environment variables: ${criticalMissing.join(", ")}`,
     );
   }
 
@@ -32,6 +47,8 @@ export function validateEnvironment(): void {
 
   if (
     process.env.OPENAI_API_KEY &&
+    !process.env.OPENAI_BASE_URL &&
+    !process.env.LLM_BASE_URL &&
     !process.env.OPENAI_API_KEY.startsWith("sk-")
   ) {
     throw new Error("OPENAI_API_KEY must be a valid OpenAI API key");

@@ -1,13 +1,13 @@
 import { generateResponseNode } from "./generate-response.node";
 import { ConversationState } from "../../state/conversation-state";
 import { FunnelStep } from "@prisma/client";
-import { OpenAI } from "@langchain/openai";
+import { ChatOpenAI } from "@langchain/openai";
 
 jest.mock("@langchain/openai");
 
 describe("generateResponseNode", () => {
   const originalEnv = process.env;
-  let mockLLM: jest.Mocked<OpenAI>;
+  let mockLLM: jest.Mocked<ChatOpenAI>;
 
   beforeEach(() => {
     jest.resetModules();
@@ -21,7 +21,7 @@ describe("generateResponseNode", () => {
       invoke: jest.fn(),
     } as any;
 
-    (OpenAI as unknown as jest.Mock).mockImplementation(() => mockLLM);
+    (ChatOpenAI as unknown as jest.Mock).mockImplementation(() => mockLLM);
   });
 
   afterAll(() => {
@@ -40,7 +40,9 @@ describe("generateResponseNode", () => {
     };
 
     const mockResponse = "Olá! Qual é o seu nome?";
-    jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse);
+    jest
+      .spyOn(mockLLM, "invoke")
+      .mockResolvedValue({ content: mockResponse } as any);
 
     const result = await generateResponseNode(state);
 
@@ -65,7 +67,9 @@ describe("generateResponseNode", () => {
     };
 
     const mockResponse = "Prazer, Maria! Qual é a sua data de nascimento?";
-    jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse);
+    jest
+      .spyOn(mockLLM, "invoke")
+      .mockResolvedValue({ content: mockResponse } as any);
 
     const result = await generateResponseNode(state);
 
@@ -93,7 +97,9 @@ describe("generateResponseNode", () => {
 
     const mockResponse =
       "Qual é o principal motivo para você querer emagrecer?";
-    jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse);
+    jest
+      .spyOn(mockLLM, "invoke")
+      .mockResolvedValue({ content: mockResponse } as any);
 
     const result = await generateResponseNode(state);
 
@@ -118,7 +124,9 @@ describe("generateResponseNode", () => {
 
     const mockResponse =
       "Parabéns! Você foi qualificada. Vamos agendar uma avaliação gratuita?";
-    jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse);
+    jest
+      .spyOn(mockLLM, "invoke")
+      .mockResolvedValue({ content: mockResponse } as any);
 
     const result = await generateResponseNode(state);
 
@@ -148,7 +156,9 @@ describe("generateResponseNode", () => {
 
     const mockResponse =
       "Obrigada pelo interesse. Infelizmente não podemos ajudá-la no momento.";
-    jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse);
+    jest
+      .spyOn(mockLLM, "invoke")
+      .mockResolvedValue({ content: mockResponse } as any);
 
     const result = await generateResponseNode(state);
 
@@ -171,7 +181,9 @@ describe("generateResponseNode", () => {
     };
 
     const mockResponse = "Hello";
-    jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse);
+    jest
+      .spyOn(mockLLM, "invoke")
+      .mockResolvedValue({ content: mockResponse } as any);
 
     const result = await generateResponseNode(state);
 
@@ -254,7 +266,9 @@ describe("generateResponseNode", () => {
     };
 
     const mockResponse = "  Hello  ";
-    jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse);
+    jest
+      .spyOn(mockLLM, "invoke")
+      .mockResolvedValue({ content: mockResponse } as any);
 
     const result = await generateResponseNode(state);
 
@@ -276,7 +290,9 @@ describe("generateResponseNode", () => {
     };
 
     const mockResponse = "Response";
-    jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse);
+    jest
+      .spyOn(mockLLM, "invoke")
+      .mockResolvedValue({ content: mockResponse } as any);
 
     await generateResponseNode(state);
 
@@ -297,12 +313,33 @@ describe("generateResponseNode", () => {
     };
 
     const mockResponse = "Default response";
-    jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse);
+    jest
+      .spyOn(mockLLM, "invoke")
+      .mockResolvedValue({ content: mockResponse } as any);
 
     const result = await generateResponseNode(state);
 
     expect(result.response).toBe("Default response");
     const callArgs = (mockLLM.invoke as jest.Mock).mock.calls[0][0];
     expect(callArgs).toContain("Continue a conversa");
+  });
+
+  it("should rethrow provider auth errors", async () => {
+    const state: ConversationState = {
+      phoneNumber: "5511999999999",
+      messages: [],
+      name: null,
+      birthDate: null,
+      weightLossReason: null,
+      qualified: null,
+      funnelStep: FunnelStep.collect_name,
+    };
+    jest
+      .spyOn(mockLLM, "invoke")
+      .mockRejectedValue(Object.assign(new Error("bad key"), { status: 401 }));
+
+    await expect(generateResponseNode(state)).rejects.toMatchObject({
+      status: 401,
+    });
   });
 });

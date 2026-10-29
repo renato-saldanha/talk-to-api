@@ -69,4 +69,35 @@ describe("EnvValidator", () => {
       "PINECONE_API_KEY must be a valid Pinecone API key",
     );
   });
+
+  it("should accept a non-OpenAI key when a custom base URL is set", () => {
+    process.env.DATABASE_URL = "postgresql://user:pass@localhost:5432/db";
+    process.env.OPENAI_API_KEY = "AIza-test";
+    process.env.OPENAI_BASE_URL =
+      "https://generativelanguage.googleapis.com/v1beta/openai/";
+    process.env.PINECONE_API_KEY = "pcsk_test123";
+    process.env.PINECONE_INDEX_NAME = "test-index";
+    process.env.PINECONE_ENVIRONMENT = "gcp-starter";
+
+    expect(() => validateEnvironment()).not.toThrow();
+  });
+
+  it("should only require DATABASE_URL on Vercel", () => {
+    process.env.VERCEL = "1";
+    process.env.DATABASE_URL = "postgresql://user:pass@localhost:5432/db";
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.PINECONE_API_KEY;
+    delete process.env.PINECONE_INDEX_NAME;
+    delete process.env.PINECONE_ENVIRONMENT;
+    const warn = jest
+      .spyOn(console, "warn")
+      .mockImplementation(() => undefined);
+
+    expect(() => validateEnvironment()).not.toThrow();
+    expect(warn).toHaveBeenCalled();
+
+    delete process.env.DATABASE_URL;
+    expect(() => validateEnvironment()).toThrow("DATABASE_URL");
+    warn.mockRestore();
+  });
 });

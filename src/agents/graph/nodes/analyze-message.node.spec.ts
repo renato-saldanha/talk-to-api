@@ -1,13 +1,13 @@
 import { analyzeMessageNode } from "./analyze-message.node";
 import { ConversationState } from "../../state/conversation-state";
 import { FunnelStep } from "@prisma/client";
-import { OpenAI } from "@langchain/openai";
+import { ChatOpenAI } from "@langchain/openai";
 
 jest.mock("@langchain/openai");
 
 describe("analyzeMessageNode", () => {
   const originalEnv = process.env;
-  let mockLLM: jest.Mocked<OpenAI>;
+  let mockLLM: jest.Mocked<ChatOpenAI>;
 
   beforeEach(() => {
     jest.resetModules();
@@ -21,7 +21,7 @@ describe("analyzeMessageNode", () => {
       invoke: jest.fn(),
     } as any;
 
-    (OpenAI as unknown as jest.Mock).mockImplementation(() => mockLLM);
+    (ChatOpenAI as unknown as jest.Mock).mockImplementation(() => mockLLM);
   });
 
   afterAll(() => {
@@ -157,7 +157,7 @@ describe("analyzeMessageNode", () => {
 
     const mockResponse =
       '{"name": "Pedro", "birthDate": null, "weightLossReason": null}';
-    jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse);
+    jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse as any);
 
     const result = await analyzeMessageNode(state);
 
@@ -221,7 +221,7 @@ describe("analyzeMessageNode", () => {
     };
 
     const mockResponse = "Invalid JSON response";
-    jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse);
+    jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse as any);
     const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation();
 
     const result = await analyzeMessageNode(state);
@@ -279,5 +279,24 @@ describe("analyzeMessageNode", () => {
     expect(callArgs).toContain("Maria");
     expect(callArgs).toContain("1990-01-01");
     expect(callArgs).toContain("Etapa do funil");
+  });
+
+  it("should rethrow provider quota errors", async () => {
+    const state: ConversationState = {
+      phoneNumber: "5511999999999",
+      messages: [{ role: "user", content: "Maria" }],
+      name: null,
+      birthDate: null,
+      weightLossReason: null,
+      qualified: null,
+      funnelStep: FunnelStep.collect_name,
+    };
+    jest
+      .spyOn(mockLLM, "invoke")
+      .mockRejectedValue(Object.assign(new Error("quota"), { status: 429 }));
+
+    await expect(analyzeMessageNode(state)).rejects.toMatchObject({
+      status: 429,
+    });
   });
 });

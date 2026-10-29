@@ -3,6 +3,13 @@ import { LangGraphAgentService } from "./langgraph-agent.service";
 import { RagService } from "../services/rag.service";
 import { FunnelStep } from "@prisma/client";
 
+jest.mock("@langchain/openai", () => ({
+  ChatOpenAI: jest.fn().mockImplementation(() => ({
+    invoke: jest.fn().mockResolvedValue({ content: '{"name": null}' }),
+  })),
+  OpenAIEmbeddings: jest.fn(),
+}));
+
 describe("LangGraphAgentService", () => {
   let service: LangGraphAgentService;
   let ragService: RagService;

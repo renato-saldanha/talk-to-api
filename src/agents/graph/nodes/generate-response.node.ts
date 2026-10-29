@@ -1,15 +1,12 @@
 import { ConversationState } from "../../state/conversation-state";
 import { FunnelStep } from "@prisma/client";
-import { OpenAI } from "@langchain/openai";
+import { createChatModel } from "../../../core/llm-config";
+import { isProviderError } from "../../../core/provider-errors";
 
 export async function generateResponseNode(
   state: ConversationState,
 ): Promise<Partial<ConversationState>> {
-  const llm = new OpenAI({
-    openAIApiKey: process.env.OPENAI_API_KEY!,
-    modelName: process.env.OPENAI_MODEL || "gpt-4o-mini",
-    temperature: 0.8,
-  });
+  const llm = createChatModel(0.8);
 
   const conversationHistory = state.messages
     .map((m) => `${m.role}: ${m.content}`)
@@ -61,6 +58,9 @@ Gere uma resposta educada e respeitosa explicando que não é possível atendê-
         : (response as any).content?.toString() || String(response);
     return { response: content.trim() };
   } catch (error) {
+    if (isProviderError(error)) {
+      throw error;
+    }
     console.error("Error generating response:", error);
     return {
       response: "Desculpe, ocorreu um erro. Por favor, tente novamente.",
