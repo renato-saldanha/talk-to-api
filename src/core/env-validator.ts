@@ -1,18 +1,23 @@
 export function validateEnvironment(): void {
   const requiredVars = [
     "DATABASE_URL",
-    "OPENAI_API_KEY",
     "PINECONE_API_KEY",
     "PINECONE_INDEX_NAME",
     "PINECONE_ENVIRONMENT",
   ];
 
   const missingVars: string[] = [];
+  const llmKeyName = process.env.LLM_API_KEY ? "LLM_API_KEY" : "OPENAI_API_KEY";
+  const llmKey = process.env.LLM_API_KEY || process.env.OPENAI_API_KEY;
 
   for (const varName of requiredVars) {
     if (!process.env[varName]) {
       missingVars.push(varName);
     }
+  }
+
+  if (!llmKey) {
+    missingVars.push("LLM_API_KEY");
   }
 
   // Na Vercel a aplicacao sobe mesmo sem as chaves dos provedores (a rota de
@@ -46,12 +51,12 @@ export function validateEnvironment(): void {
   }
 
   if (
-    process.env.OPENAI_API_KEY &&
+    llmKey &&
     !process.env.OPENAI_BASE_URL &&
     !process.env.LLM_BASE_URL &&
-    !process.env.OPENAI_API_KEY.startsWith("sk-")
+    !llmKey.startsWith("sk-")
   ) {
-    throw new Error("OPENAI_API_KEY must be a valid OpenAI API key");
+    throw new Error(`${llmKeyName} must be a valid OpenAI API key`);
   }
 
   if (

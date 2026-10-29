@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus } from "@nestjs/common";
 
 export const MSG_LLM_KEY_MISSING =
-  "Demonstração indisponível: a chave da API do modelo de linguagem (OPENAI_API_KEY) não está configurada neste ambiente.";
+  "Demonstração indisponível: a chave da API do modelo de linguagem (LLM_API_KEY) não está configurada neste ambiente.";
 export const MSG_PINECONE_KEY_MISSING =
   "Demonstração indisponível: a chave da API do Pinecone (PINECONE_API_KEY) não está configurada neste ambiente.";
 

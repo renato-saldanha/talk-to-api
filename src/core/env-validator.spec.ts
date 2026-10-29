@@ -82,6 +82,30 @@ describe("EnvValidator", () => {
     expect(() => validateEnvironment()).not.toThrow();
   });
 
+  it("should accept LLM_API_KEY as the model key", () => {
+    process.env.DATABASE_URL = "postgresql://user:pass@localhost:5432/db";
+    delete process.env.OPENAI_API_KEY;
+    process.env.LLM_API_KEY = "AIza-test";
+    process.env.OPENAI_BASE_URL =
+      "https://generativelanguage.googleapis.com/v1beta/openai/";
+    process.env.PINECONE_API_KEY = "pcsk_test123";
+    process.env.PINECONE_INDEX_NAME = "test-index";
+    process.env.PINECONE_ENVIRONMENT = "gcp-starter";
+
+    expect(() => validateEnvironment()).not.toThrow();
+  });
+
+  it("should require a model key (LLM_API_KEY or OPENAI_API_KEY)", () => {
+    process.env.DATABASE_URL = "postgresql://user:pass@localhost:5432/db";
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.LLM_API_KEY;
+    process.env.PINECONE_API_KEY = "pcsk_test123";
+    process.env.PINECONE_INDEX_NAME = "test-index";
+    process.env.PINECONE_ENVIRONMENT = "gcp-starter";
+
+    expect(() => validateEnvironment()).toThrow("LLM_API_KEY");
+  });
+
   it("should only require DATABASE_URL on Vercel", () => {
     process.env.VERCEL = "1";
     process.env.DATABASE_URL = "postgresql://user:pass@localhost:5432/db";

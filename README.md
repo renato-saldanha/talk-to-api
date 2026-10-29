@@ -117,7 +117,7 @@ Copie `.env.example` para `.env` e configure:
 
 - `PORT` – Porta da API (padrão: 8000; usado pelo Docker)
 - `DATABASE_URL` – URL de conexão PostgreSQL
-- `OPENAI_API_KEY` – Chave da API OpenAI (ou do Gemini, veja abaixo)
+- `LLM_API_KEY` – Chave da API do modelo: OpenAI ou Gemini, veja abaixo (alias aceito: `OPENAI_API_KEY`)
 - `OPENAI_BASE_URL` – URL base de uma API compatível com a OpenAI (opcional; alias `LLM_BASE_URL`; padrão: OpenAI)
 - `OPENAI_MODEL` – Modelo de chat (padrão: gpt-4o-mini)
 - `OPENAI_EMBEDDING_MODEL` – Modelo de embeddings (padrão: text-embedding-3-small)
@@ -137,7 +137,7 @@ Copie `.env.example` para `.env` e configure:
 A API compatível com a OpenAI do Gemini aceita chat completions e embeddings, então basta configurar o `.env` (ou as variáveis do ambiente); o código não muda. Os padrões continuam sendo OpenAI.
 
 ```env
-OPENAI_API_KEY=<chave do Google AI Studio>
+LLM_API_KEY=<chave do Google AI Studio>
 OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
 OPENAI_MODEL=gemini-3.5-flash-lite
 OPENAI_EMBEDDING_MODEL=gemini-embedding-001
@@ -161,7 +161,7 @@ O projeto roda na Vercel (plano gratuito) como uma Vercel Function NestJS, com P
    vercel env pull .env.production.local --environment=production
    DATABASE_URL="<valor de DATABASE_URL_UNPOOLED>" npx prisma migrate deploy
    ```
-3. Cadastre as variáveis (`vercel env add NOME production`): `OPENAI_API_KEY`, `PINECONE_API_KEY`, `PINECONE_INDEX_NAME`, `PINECONE_ENVIRONMENT` (use `aws-us-east-1`: o plano Starter do Pinecone só cria índices serverless na AWS us-east-1), `DEMO_MODE=1` e, para o Gemini, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_EMBEDDING_MODEL` e `EMBEDDING_DIMENSIONS`.
+3. Cadastre as variáveis (`vercel env add NOME production`): `LLM_API_KEY`, `PINECONE_API_KEY`, `PINECONE_INDEX_NAME`, `PINECONE_ENVIRONMENT` (use `aws-us-east-1`: o plano Starter do Pinecone só cria índices serverless na AWS us-east-1), `DEMO_MODE=1` e, para o Gemini, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_EMBEDDING_MODEL` e `EMBEDDING_DIMENSIONS`.
 4. Popule o Pinecone (não há entrypoint na Vercel). Com as variáveis em um `.env` local (ignorado pelo git, por exemplo via `vercel env pull .env --environment=production`):
    ```bash
    npm run seed:pinecone

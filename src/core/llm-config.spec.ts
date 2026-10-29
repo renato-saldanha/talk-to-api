@@ -3,6 +3,7 @@ import {
   createChatModel,
   createEmbeddings,
   getEmbeddingDimensions,
+  getLlmApiKey,
 } from "./llm-config";
 
 jest.mock("@langchain/openai");
@@ -13,6 +14,7 @@ describe("llm-config", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     process.env = { ...originalEnv, OPENAI_API_KEY: "key" };
+    delete process.env.LLM_API_KEY;
     delete process.env.OPENAI_BASE_URL;
     delete process.env.LLM_BASE_URL;
     delete process.env.OPENAI_MODEL;
@@ -22,6 +24,13 @@ describe("llm-config", () => {
 
   afterAll(() => {
     process.env = originalEnv;
+  });
+
+  it("prefers LLM_API_KEY and falls back to OPENAI_API_KEY", () => {
+    expect(getLlmApiKey()).toBe("key");
+
+    process.env.LLM_API_KEY = "llm-key";
+    expect(getLlmApiKey()).toBe("llm-key");
   });
 
   it("keeps OpenAI defaults", () => {

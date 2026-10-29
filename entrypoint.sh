@@ -24,8 +24,8 @@ if [ -z "$DATABASE_URL" ]; then
   exit 1
 fi
 
-if [ -z "$OPENAI_API_KEY" ]; then
-  echo "ERROR: OPENAI_API_KEY is not set"
+if [ -z "${LLM_API_KEY:-$OPENAI_API_KEY}" ]; then
+  echo "ERROR: LLM_API_KEY (or OPENAI_API_KEY) is not set"
   exit 1
 fi
 

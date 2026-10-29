@@ -7,6 +7,10 @@ function baseConfiguration() {
   return baseURL ? { baseURL } : undefined;
 }
 
+export function getLlmApiKey(): string | undefined {
+  return process.env.LLM_API_KEY || process.env.OPENAI_API_KEY;
+}
+
 export function getEmbeddingDimensions(): number {
   const value = parseInt(process.env.EMBEDDING_DIMENSIONS || "", 10);
   return value > 0 ? value : DEFAULT_EMBEDDING_DIMENSIONS;
@@ -14,7 +18,7 @@ export function getEmbeddingDimensions(): number {
 
 export function createChatModel(temperature: number): ChatOpenAI {
   return new ChatOpenAI({
-    openAIApiKey: process.env.OPENAI_API_KEY!,
+    openAIApiKey: getLlmApiKey()!,
     modelName: process.env.OPENAI_MODEL || "gpt-4o-mini",
     temperature,
     configuration: baseConfiguration(),
@@ -23,7 +27,7 @@ export function createChatModel(temperature: number): ChatOpenAI {
 
 export function createEmbeddings(): OpenAIEmbeddings {
   return new OpenAIEmbeddings({
-    openAIApiKey: process.env.OPENAI_API_KEY!,
+    openAIApiKey: getLlmApiKey()!,
     modelName: process.env.OPENAI_EMBEDDING_MODEL || "text-embedding-3-small",
     // So envia "dimensions" quando configurado, mantendo o padrao OpenAI intacto
     dimensions: process.env.EMBEDDING_DIMENSIONS

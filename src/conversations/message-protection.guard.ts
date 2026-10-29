@@ -11,6 +11,7 @@ import {
   MSG_LLM_KEY_MISSING,
   MSG_PINECONE_KEY_MISSING,
 } from "../core/provider-errors";
+import { getLlmApiKey } from "../core/llm-config";
 
 function intFromEnv(name: string, fallback: number): number {
   const value = parseInt(process.env[name] || "", 10);
@@ -37,7 +38,7 @@ export class MessageProtectionGuard implements CanActivate {
   constructor(private readonly usageLimit: UsageLimitService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (!process.env.OPENAI_API_KEY) {
+    if (!getLlmApiKey()) {
       throw new HttpException(
         MSG_LLM_KEY_MISSING,
         HttpStatus.SERVICE_UNAVAILABLE,
