@@ -34,14 +34,14 @@ describe("analyzeMessageNode", () => {
       messages: [{ role: "user", content: "Meu nome é Maria Silva" }],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
 
     const mockResponse = {
       content:
-        '{"name": "Maria Silva", "birthDate": null, "weightLossReason": null}',
+        '{"name": "Maria Silva", "birthDate": null, "purchaseReason": null}',
     };
     jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse as any);
 
@@ -57,14 +57,14 @@ describe("analyzeMessageNode", () => {
       messages: [{ role: "user", content: "Nasci em 15/03/1990" }],
       name: "Maria",
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_birth_date,
     };
 
     const mockResponse = {
       content:
-        '{"name": null, "birthDate": "1990-03-15", "weightLossReason": null}',
+        '{"name": null, "birthDate": "1990-03-15", "purchaseReason": null}',
     };
     jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse as any);
 
@@ -79,26 +79,26 @@ describe("analyzeMessageNode", () => {
       messages: [
         {
           role: "user",
-          content: "Preciso fazer cirurgia e o médico exigiu perder peso",
+          content: "Quero sair do aluguel e ter minha casa própria",
         },
       ],
       name: "Maria",
       birthDate: "1990-03-15",
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
-      funnelStep: FunnelStep.collect_weight_loss_reason,
+      funnelStep: FunnelStep.collect_purchase_reason,
     };
 
     const mockResponse = {
       content:
-        '{"name": null, "birthDate": null, "weightLossReason": "Preciso fazer cirurgia e o médico exigiu perder peso"}',
+        '{"name": null, "birthDate": null, "purchaseReason": "Quero sair do aluguel e ter minha casa própria"}',
     };
     jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse as any);
 
     const result = await analyzeMessageNode(state);
 
-    expect(result.weightLossReason).toBe(
-      "Preciso fazer cirurgia e o médico exigiu perder peso",
+    expect(result.purchaseReason).toBe(
+      "Quero sair do aluguel e ter minha casa própria",
     );
   });
 
@@ -108,13 +108,13 @@ describe("analyzeMessageNode", () => {
       messages: [{ role: "user", content: "Olá" }],
       name: "Maria",
       birthDate: "1990-03-15",
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
-      funnelStep: FunnelStep.collect_weight_loss_reason,
+      funnelStep: FunnelStep.collect_purchase_reason,
     };
 
     const mockResponse = {
-      content: '{"name": null, "birthDate": null, "weightLossReason": null}',
+      content: '{"name": null, "birthDate": null, "purchaseReason": null}',
     };
     jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse as any);
 
@@ -130,13 +130,13 @@ describe("analyzeMessageNode", () => {
       messages: [{ role: "user", content: "Meu nome é João" }],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
 
     const mockResponse =
-      'Here is the JSON: {"name": "João", "birthDate": null, "weightLossReason": null}';
+      'Here is the JSON: {"name": "João", "birthDate": null, "purchaseReason": null}';
     jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse as any);
 
     const result = await analyzeMessageNode(state);
@@ -150,13 +150,13 @@ describe("analyzeMessageNode", () => {
       messages: [{ role: "user", content: "Meu nome é Pedro" }],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
 
     const mockResponse =
-      '{"name": "Pedro", "birthDate": null, "weightLossReason": null}';
+      '{"name": "Pedro", "birthDate": null, "purchaseReason": null}';
     jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse as any);
 
     const result = await analyzeMessageNode(state);
@@ -170,13 +170,13 @@ describe("analyzeMessageNode", () => {
       messages: [{ role: "user", content: "Meu nome é Ana" }],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
 
     const mockResponse = {
-      content: '{"name": "Ana", "birthDate": null, "weightLossReason": null}',
+      content: '{"name": "Ana", "birthDate": null, "purchaseReason": null}',
     };
     jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse as any);
 
@@ -191,7 +191,7 @@ describe("analyzeMessageNode", () => {
       messages: [{ role: "user", content: "Test" }],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
@@ -215,7 +215,7 @@ describe("analyzeMessageNode", () => {
       messages: [{ role: "user", content: "Test" }],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
@@ -239,14 +239,13 @@ describe("analyzeMessageNode", () => {
       ],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
 
     const mockResponse = {
-      content:
-        '{"name": "Carlos", "birthDate": null, "weightLossReason": null}',
+      content: '{"name": "Carlos", "birthDate": null, "purchaseReason": null}',
     };
     jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse as any);
 
@@ -263,13 +262,13 @@ describe("analyzeMessageNode", () => {
       messages: [{ role: "user", content: "Test" }],
       name: "Maria",
       birthDate: "1990-01-01",
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
-      funnelStep: FunnelStep.collect_weight_loss_reason,
+      funnelStep: FunnelStep.collect_purchase_reason,
     };
 
     const mockResponse = {
-      content: '{"name": null, "birthDate": null, "weightLossReason": null}',
+      content: '{"name": null, "birthDate": null, "purchaseReason": null}',
     };
     jest.spyOn(mockLLM, "invoke").mockResolvedValue(mockResponse as any);
 
@@ -287,7 +286,7 @@ describe("analyzeMessageNode", () => {
       messages: [{ role: "user", content: "Maria" }],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };

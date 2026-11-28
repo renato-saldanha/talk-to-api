@@ -12,11 +12,11 @@ export class PineconeSeedService {
   private environment: string;
 
   private readonly strongReasons = [
-    "Preciso fazer cirurgia e o médico exigiu perder peso",
-    "Minha saúde está em risco, pressão alta e diabetes",
-    "Quero engravidar mas o médico disse que preciso emagrecer",
-    "Tenho dor nas articulações por causa do peso",
-    "Meu colesterol está altíssimo e estou com medo de infarto",
+    "Quero sair do aluguel e ter minha casa própria",
+    "Vou me casar e precisamos de um lugar para morar",
+    "Minha família está crescendo e o apartamento ficou pequeno",
+    "O proprietário pediu o imóvel e preciso me mudar em poucos meses",
+    "Fui transferido a trabalho e vou me mudar de cidade",
   ];
 
   constructor() {
@@ -55,12 +55,25 @@ export class PineconeSeedService {
 
       const index = this.getPinecone().index(this.indexName);
       const stats = await index.describeIndexStats();
+      const total = stats.totalRecordCount ?? 0;
+      const ids = this.strongReasons.map((_, i) => `reason-${i + 1}`);
 
-      if (stats.totalRecordCount && stats.totalRecordCount > 0) {
-        this.logger.log(
-          `Index already contains ${stats.totalRecordCount} records. Skipping seed.`,
-        );
-        return;
+      // Pular só quando o índice já tem exatamente a lista atual: assim uma
+      // mudança nos motivos (ex.: troca de tema) chega ao Pinecone no próximo seed.
+      if (total > 0) {
+        const { records } = await index.fetch(ids);
+        const upToDate =
+          total === ids.length &&
+          ids.every(
+            (id, i) => records[id]?.metadata?.text === this.strongReasons[i],
+          );
+        if (upToDate) {
+          this.logger.log(
+            `Index already contains the ${total} current reasons. Skipping seed.`,
+          );
+          return;
+        }
+        this.logger.log("Index has outdated reasons. Updating...");
       }
 
       this.logger.log("Populating index with strong reasons...");
@@ -81,7 +94,16 @@ export class PineconeSeedService {
         });
       }
 
+      // Upsert sobrescreve os ids reason-1..N; motivos além de N (lista que
+      // encolheu) continuariam qualificando leads, então são removidos.
       await index.upsert(vectors);
+      if (total > ids.length) {
+        const listed = await index.listPaginated({ prefix: "reason-" });
+        const stale = (listed.vectors ?? [])
+          .map((v) => v.id)
+          .filter((id): id is string => !!id && !ids.includes(id));
+        if (stale.length > 0) await index.deleteMany(stale);
+      }
       this.logger.log(
         `Successfully seeded ${this.strongReasons.length} strong reasons`,
       );

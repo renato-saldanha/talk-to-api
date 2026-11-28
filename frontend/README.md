@@ -66,10 +66,10 @@ php -S localhost:3000
 3. Envie seu nome
 4. O sistema pedirá sua data de nascimento
 5. Envie sua data de nascimento (formato: YYYY-MM-DD ou DD/MM/YYYY)
-6. O sistema pedirá o motivo para emagrecer
+6. O sistema pedirá o motivo para comprar o imóvel
 7. Envie um motivo:
-   - **Motivo forte** (ex: "Preciso fazer cirurgia e o médico exigiu perder peso") → Qualified
-   - **Motivo fraco** (ex: "Quero ficar bonita") → Rejected
+   - **Motivo forte** (ex: "Quero sair do aluguel e ter minha casa própria") → Qualified
+   - **Motivo fraco** (ex: "Só estou pesquisando preços") → Rejected
 
 ## Notas
 

@@ -19,7 +19,7 @@ describe("ConversationService", () => {
     finishedAt: null,
     name: null,
     birthDate: null,
-    weightLossReason: null,
+    purchaseReason: null,
     qualified: null,
   };
 
@@ -128,7 +128,7 @@ describe("ConversationService", () => {
       ...mockConversation,
       name: "John",
       birthDate: new Date("1990-01-01"),
-      weightLossReason: "Health reasons",
+      purchaseReason: "Quero sair do aluguel",
     };
 
     jest
@@ -144,7 +144,7 @@ describe("ConversationService", () => {
       variables: {
         name: "John",
         birthDate: "1990-01-01",
-        weightLossReason: "Health reasons",
+        purchaseReason: "Quero sair do aluguel",
       },
     });
   });

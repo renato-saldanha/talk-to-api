@@ -4,7 +4,7 @@ API NestJS que processa mensagens WhatsApp usando LangGraph, extrai variáveis d
 
 ## Sobre o projeto
 
-Projeto de portfólio que simula o atendimento automatizado de uma clínica de emagrecimento via WhatsApp. Um agente conversacional conduz o lead por um funil de qualificação (nome → data de nascimento → motivo para emagrecer) e decide, com base em busca semântica, se o lead está qualificado para agendar uma avaliação.
+Projeto de portfólio que simula o atendimento automatizado de uma correspondente de financiamento imobiliário via WhatsApp. Um agente conversacional conduz o lead por um funil de qualificação (nome → data de nascimento → motivo para comprar o imóvel) e decide, com base em busca semântica, se o lead está qualificado para uma simulação gratuita com um especialista.
 
 O projeto demonstra:
 
@@ -102,7 +102,7 @@ Retorna o status atual da conversa.
   "variables": {
     "name": "Maria",
     "birthDate": "1990-03-15",
-    "weightLossReason": "Preciso fazer cirurgia"
+    "purchaseReason": "Quero sair do aluguel"
   }
 }
 ```
@@ -139,7 +139,7 @@ Copie `.env.example` para `.env` e configure:
 - `PINECONE_INDEX_NAME` – Nome do índice Pinecone
 - `PINECONE_ENVIRONMENT` – Ambiente Pinecone
 - `SESSION_EXPIRY_MINUTES` – Minutos para expiração de sessão (padrão: 15)
-- `RAG_QUALIFIED_SCORE_THRESHOLD` – Threshold para qualificação (padrão: 0.75)
+- `RAG_QUALIFIED_SCORE_THRESHOLD` – Threshold para qualificação (padrão: 0.6)
 - `SKIP_PINECONE_SEED` – Pular seed do Pinecone (0 ou 1, padrão: 0)
 - `FRONTEND_URL` – URL do frontend para CORS (opcional; padrão: `http://localhost:3000`)
 - `DEMO_MODE` – `1` ativa os limites de uso da demonstração pública (padrão: 0)
@@ -189,11 +189,11 @@ msg() { curl -s -X POST "$URL/conversations/$P/messages" -H 'content-type: appli
 msg "Oi"                                                     # pede o nome
 msg "Meu nome é Maria Silva"                                 # pede a data de nascimento
 msg "15/03/1990"                                             # pede o motivo
-msg "Preciso fazer cirurgia e o médico exigiu perder peso"   # motivo forte: qualified
+msg "Quero sair do aluguel e ter minha casa própria"         # motivo forte: qualified
 curl -s "$URL/conversations/$P/status"; echo
 ```
 
-Para ver o caminho `rejected`, use outro número e o motivo "Quero ficar mais bonita".
+Para ver o caminho `rejected`, use outro número e o motivo "Só estou pesquisando preços".
 
 Sem as chaves, a aplicação sobe, `GET /health` responde `200` e `POST /conversations/:phone/messages` responde `503` com mensagem clara.
 
@@ -251,17 +251,17 @@ npx prisma migrate deploy
 A conversa segue em português:
 
 1. **collect_name** – Coleta o nome do usuário  
-   - Ex.: Cliente: "Oi" → IA: "Olá! Bem-vindo à clínica. Qual é o seu nome?"  
-   - Cliente: "Maria" → IA: "Prazer, Maria! Qual é a sua data de nascimento?"
-2. **collect_birth_date** – Coleta a data de nascimento  
-   - Ex.: Cliente: "15/03/1990" → IA: "Obrigada! Qual o principal motivo que te faz querer emagrecer?"
-3. **collect_weight_loss_reason** – Coleta o motivo para emagrecer  
+   - Ex.: Cliente: "Oi" → IA: "Olá! Sou a assistente de financiamento imobiliário. Como você se chama?"  
+   - Cliente: "Maria" → IA: "Prazer, Maria! Qual é a sua data de nascimento completa?"
+2. **collect_birth_date** – Coleta a data de nascimento (a idade define o prazo máximo do financiamento)  
+   - Ex.: Cliente: "15/03/1990" → IA: "Obrigada! Qual o principal motivo para comprar um imóvel agora?"
+3. **collect_purchase_reason** – Coleta o motivo para comprar o imóvel  
    - Motivo forte (alta similaridade no RAG) → **qualified**  
    - Motivo fraco (baixa similaridade) → **rejected**
 4. **qualified** – Lead qualificado (motivo forte encontrado via RAG)  
-   - Ex.: "Entendo, Maria. Sua saúde é prioridade! Vamos agendar uma avaliação gratuita."
-5. **rejected** – Lead rejeitado (motivo fraco)  
-   - Ex.: "Obrigada pelo contato, Maria! Infelizmente não conseguimos atender sua necessidade no momento."
+   - Ex.: "Sair do aluguel é um ótimo objetivo, Maria! Vamos agendar uma simulação gratuita com um especialista?"
+5. **rejected** – Lead não qualificado (motivo fraco)  
+   - Ex.: "Obrigada pelo contato, Maria! Por enquanto não vamos agendar a simulação, mas posso te enviar conteúdos sobre financiamento."
 
 ## Gerenciamento de sessão
 
@@ -275,16 +275,18 @@ O sistema usa RAG (Retrieval Augmented Generation) com Pinecone para qualificar 
 
 - Motivos fortes são armazenados no Pinecone
 - Quando o usuário fornece um motivo, o sistema busca motivos similares
-- Se a similaridade for ≥ 0,75, o lead é qualificado
+- Se a similaridade for ≥ 0,6, o lead é qualificado (com `text-embedding-3-small`, motivos fortes escritos de outro jeito ficam entre 0,67 e 0,89; motivos fracos, entre 0,32 e 0,41)
 - Caso contrário, o lead é rejeitado
 
 **Motivos fortes pré-cadastrados:**
 
-- "Preciso fazer cirurgia e o médico exigiu perder peso"
-- "Minha saúde está em risco, pressão alta e diabetes"
-- "Quero engravidar mas o médico disse que preciso emagrecer"
-- "Tenho dor nas articulações por causa do peso"
-- "Meu colesterol está altíssimo e estou com medo de infarto"
+- "Quero sair do aluguel e ter minha casa própria"
+- "Vou me casar e precisamos de um lugar para morar"
+- "Minha família está crescendo e o apartamento ficou pequeno"
+- "O proprietário pediu o imóvel e preciso me mudar em poucos meses"
+- "Fui transferido a trabalho e vou me mudar de cidade"
+
+Ao mudar essa lista em `pinecone-seed.service.ts`, o próximo seed regrava o índice automaticamente.
 
 ## Docker
 
@@ -336,7 +338,7 @@ Uma interface web simples está disponível para testar a API:
 2. Configure o número de telefone (padrão: 5511999999999) e a URL da API (padrão: http://localhost:8000).
 3. Clique em **Verificar Status** para ver o status atual da conversa (ou "-" se ainda não houver conversa).
 4. Digite uma mensagem no campo de texto e clique em **Enviar** (ou pressione Enter).
-5. Siga o fluxo do funil: a IA pede nome → data de nascimento → motivo para emagrecer. Motivos fortes (ex.: "Preciso fazer cirurgia e o médico exigiu perder peso") levam a **qualified**; motivos fracos (ex.: "Quero ficar bonita") levam a **rejected**.
+5. Siga o fluxo do funil: a IA pede nome → data de nascimento → motivo para comprar o imóvel. Motivos fortes (ex.: "Quero sair do aluguel e ter minha casa própria") levam a **qualified**; motivos fracos (ex.: "Só estou pesquisando preços") levam a **rejected**.
 
 Para mais detalhes e opções de servidor local, consulte [frontend/README.md](frontend/README.md).
 

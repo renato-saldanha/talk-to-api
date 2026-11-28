@@ -11,7 +11,7 @@ jest.mock("../../core/llm-config", () => ({
 }));
 
 describe("createFunnelGraph", () => {
-  const reason = "Preciso fazer cirurgia e o médico exigiu perder peso";
+  const reason = "Quero sair do aluguel e ter minha casa própria";
 
   // Lead que acabou de informar o motivo: dispara a consulta ao RAG.
   const stateWithReason: ConversationState = {
@@ -19,9 +19,9 @@ describe("createFunnelGraph", () => {
     messages: [{ role: "user", content: reason }],
     name: "Maria",
     birthDate: "1990-03-15",
-    weightLossReason: null,
+    purchaseReason: null,
     qualified: null,
-    funnelStep: FunnelStep.collect_weight_loss_reason,
+    funnelStep: FunnelStep.collect_purchase_reason,
   };
 
   beforeEach(() => {
@@ -31,7 +31,7 @@ describe("createFunnelGraph", () => {
         ? JSON.stringify({
             name: null,
             birthDate: null,
-            weightLossReason: reason,
+            purchaseReason: reason,
           })
         : "resposta gerada",
     );
@@ -59,8 +59,8 @@ describe("createFunnelGraph", () => {
 
     expect(ragService.isQualified).toHaveBeenCalledTimes(1);
     expect(result.qualified).toBeNull();
-    expect(result.funnelStep).toBe(FunnelStep.collect_weight_loss_reason);
-    expect(result.weightLossReason).toBe(reason);
+    expect(result.funnelStep).toBe(FunnelStep.collect_purchase_reason);
+    expect(result.purchaseReason).toBe(reason);
     expect(result.response).toBe(RAG_UNAVAILABLE_MESSAGE);
   });
 });

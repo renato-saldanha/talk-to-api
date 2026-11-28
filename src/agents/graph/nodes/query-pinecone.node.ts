@@ -10,15 +10,12 @@ export async function queryPineconeNode(
   state: ConversationState,
   ragService: RagService,
 ): Promise<Partial<ConversationState>> {
-  if (
-    !state.weightLossReason ||
-    state.funnelStep !== "collect_weight_loss_reason"
-  ) {
+  if (!state.purchaseReason || state.funnelStep !== "collect_purchase_reason") {
     return {};
   }
 
   try {
-    const isQualified = await ragService.isQualified(state.weightLossReason);
+    const isQualified = await ragService.isQualified(state.purchaseReason);
     return { qualified: isQualified };
   } catch (error) {
     if (isProviderError(error)) {

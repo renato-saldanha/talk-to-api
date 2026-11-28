@@ -34,7 +34,7 @@ describe("generateResponseNode", () => {
       messages: [],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
@@ -61,7 +61,7 @@ describe("generateResponseNode", () => {
       ],
       name: "Maria",
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_birth_date,
     };
@@ -81,7 +81,7 @@ describe("generateResponseNode", () => {
     expect(callArgs).toContain("Maria");
   });
 
-  it("should generate response for collect_weight_loss_reason step", async () => {
+  it("should generate response for collect_purchase_reason step", async () => {
     const state: ConversationState = {
       phoneNumber: "5511999999999",
       messages: [
@@ -90,13 +90,13 @@ describe("generateResponseNode", () => {
       ],
       name: "Maria",
       birthDate: "1990-03-15",
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
-      funnelStep: FunnelStep.collect_weight_loss_reason,
+      funnelStep: FunnelStep.collect_purchase_reason,
     };
 
     const mockResponse =
-      "Qual é o principal motivo para você querer emagrecer?";
+      "Qual é o principal motivo para você querer comprar um imóvel?";
     jest
       .spyOn(mockLLM, "invoke")
       .mockResolvedValue({ content: mockResponse } as any);
@@ -104,7 +104,7 @@ describe("generateResponseNode", () => {
     const result = await generateResponseNode(state);
 
     expect(result.response).toBe(
-      "Qual é o principal motivo para você querer emagrecer?",
+      "Qual é o principal motivo para você querer comprar um imóvel?",
     );
     const callArgs = (mockLLM.invoke as jest.Mock).mock.calls[0][0];
     expect(callArgs).toContain("Maria");
@@ -114,16 +114,16 @@ describe("generateResponseNode", () => {
   it("should generate response for qualified step", async () => {
     const state: ConversationState = {
       phoneNumber: "5511999999999",
-      messages: [{ role: "user", content: "Preciso fazer cirurgia" }],
+      messages: [{ role: "user", content: "Quero sair do aluguel" }],
       name: "Maria",
       birthDate: "1990-03-15",
-      weightLossReason: "Preciso fazer cirurgia e o médico exigiu perder peso",
+      purchaseReason: "Quero sair do aluguel e ter minha casa própria",
       qualified: true,
       funnelStep: FunnelStep.qualified,
     };
 
     const mockResponse =
-      "Parabéns! Você foi qualificada. Vamos agendar uma avaliação gratuita?";
+      "Que ótimo objetivo! Vamos agendar uma simulação gratuita com um especialista?";
     jest
       .spyOn(mockLLM, "invoke")
       .mockResolvedValue({ content: mockResponse } as any);
@@ -131,13 +131,13 @@ describe("generateResponseNode", () => {
     const result = await generateResponseNode(state);
 
     expect(result.response).toBe(
-      "Parabéns! Você foi qualificada. Vamos agendar uma avaliação gratuita?",
+      "Que ótimo objetivo! Vamos agendar uma simulação gratuita com um especialista?",
     );
     const callArgs = (mockLLM.invoke as jest.Mock).mock.calls[0][0];
     expect(callArgs).toContain("qualificado");
     expect(callArgs).toContain("Maria");
     expect(callArgs).toContain(
-      "Preciso fazer cirurgia e o médico exigiu perder peso",
+      "Quero sair do aluguel e ter minha casa própria",
     );
   });
 
@@ -145,11 +145,14 @@ describe("generateResponseNode", () => {
     const state: ConversationState = {
       phoneNumber: "5511999999999",
       messages: [
-        { role: "user", content: "Quero emagrecer para ficar bonita" },
+        {
+          role: "user",
+          content: "Só estou pesquisando preços por curiosidade",
+        },
       ],
       name: "Maria",
       birthDate: "1990-03-15",
-      weightLossReason: "Quero emagrecer para ficar bonita",
+      purchaseReason: "Só estou pesquisando preços por curiosidade",
       qualified: false,
       funnelStep: FunnelStep.rejected,
     };
@@ -175,7 +178,7 @@ describe("generateResponseNode", () => {
       messages: [],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
@@ -196,7 +199,7 @@ describe("generateResponseNode", () => {
       messages: [],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
@@ -215,7 +218,7 @@ describe("generateResponseNode", () => {
       messages: [],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
@@ -234,7 +237,7 @@ describe("generateResponseNode", () => {
       messages: [],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
@@ -260,7 +263,7 @@ describe("generateResponseNode", () => {
       messages: [],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
@@ -284,7 +287,7 @@ describe("generateResponseNode", () => {
       ],
       name: "Maria",
       birthDate: "1990-03-15",
-      weightLossReason: "Health",
+      purchaseReason: "Sair do aluguel",
       qualified: true,
       funnelStep: FunnelStep.qualified,
     };
@@ -314,7 +317,7 @@ describe("generateResponseNode", () => {
       ],
       name: "Renato",
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_birth_date,
     };
@@ -338,7 +341,7 @@ describe("generateResponseNode", () => {
       messages: [],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: "unknown" as FunnelStep,
     };
@@ -361,7 +364,7 @@ describe("generateResponseNode", () => {
       messages: [],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };

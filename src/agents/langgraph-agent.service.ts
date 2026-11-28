@@ -18,7 +18,7 @@ export class LangGraphAgentService {
     currentState: {
       name?: string | null;
       birthDate?: string | null;
-      weightLossReason?: string | null;
+      purchaseReason?: string | null;
       qualified?: boolean | null;
       funnelStep: FunnelStep;
     },
@@ -28,7 +28,7 @@ export class LangGraphAgentService {
       messages,
       name: currentState.name || null,
       birthDate: currentState.birthDate || null,
-      weightLossReason: currentState.weightLossReason || null,
+      purchaseReason: currentState.purchaseReason || null,
       qualified: currentState.qualified || null,
       funnelStep: currentState.funnelStep,
     };
@@ -40,8 +40,8 @@ export class LangGraphAgentService {
       messages: result.messages || messages,
       name: result.name ?? currentState.name ?? null,
       birthDate: result.birthDate ?? currentState.birthDate ?? null,
-      weightLossReason:
-        result.weightLossReason ?? currentState.weightLossReason ?? null,
+      purchaseReason:
+        result.purchaseReason ?? currentState.purchaseReason ?? null,
       qualified: result.qualified ?? currentState.qualified ?? null,
       funnelStep: result.funnelStep || currentState.funnelStep,
       response: result.response,

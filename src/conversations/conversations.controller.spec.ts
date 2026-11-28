@@ -45,7 +45,7 @@ describe("ConversationsController", () => {
         variables: {
           name: undefined,
           birthDate: undefined,
-          weightLossReason: undefined,
+          purchaseReason: undefined,
         },
       },
     };
@@ -81,7 +81,7 @@ describe("ConversationsController", () => {
       variables: {
         name: undefined,
         birthDate: undefined,
-        weightLossReason: undefined,
+        purchaseReason: undefined,
       },
     };
 
