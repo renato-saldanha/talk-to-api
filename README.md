@@ -202,7 +202,7 @@ Sem as chaves, a aplicação sobe, `GET /health` responde `200` e `POST /convers
 - Mensagem com no máximo 500 caracteres (`400` acima disso).
 - Com `DEMO_MODE=1`: limite por IP por minuto e por dia (`429`) e limite diário global (`503`). Os contadores ficam na tabela `usage_counters` do PostgreSQL, atualizados de forma atômica. O limite global é aproximado: o dia é UTC (a cota do Gemini zera à meia-noite do Pacífico), cada mensagem usa 2 chamadas de chat e 1 de embeddings, e o IP vem dos cabeçalhos da Vercel.
 - Cota do provedor excedida: `429`; chave ausente ou inválida: `503`. Em ambos os casos a mensagem não é salva como rejeição do lead.
-- O frontend exibe a faixa "Modo demonstração" quando não está em `localhost` e gera um número de telefone fictício por visitante.
+- O frontend exibe a faixa "Modo demonstração" quando não está em `localhost`. Em qualquer ambiente, ele gera um número de telefone fictício novo a cada carregamento da página.
 
 O NestJS serve `frontend/` (quando a pasta existe) com `useStaticAssets`; no `docker-compose` o frontend continua sendo servido pelo nginx.
 
@@ -335,7 +335,7 @@ Uma interface web simples está disponível para testar a API:
 ### Testar pelo frontend
 
 1. Com o projeto rodando (`docker-compose up`), abra `http://localhost:3000` no navegador.
-2. Configure o número de telefone (padrão: 5511999999999) e a URL da API (padrão: http://localhost:8000).
+2. O número de telefone é gerado a cada carregamento da página (número fictício novo, para não cair numa conversa já encerrada). Ajuste a URL da API se precisar (padrão: http://localhost:8000).
 3. Clique em **Verificar Status** para ver o status atual da conversa (ou "-" se ainda não houver conversa).
 4. Digite uma mensagem no campo de texto e clique em **Enviar** (ou pressione Enter).
 5. Siga o fluxo do funil: a IA pede nome → idade → motivo para comprar o imóvel. Motivos fortes (ex.: "Quero sair do aluguel e ter minha casa própria") levam a **qualified**; motivos fracos (ex.: "Só estou pesquisando preços") levam a **rejected**.
