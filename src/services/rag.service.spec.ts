@@ -1,5 +1,9 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { RagService } from "./rag.service";
+import {
+  DEFAULT_QUALIFIED_SCORE_THRESHOLD,
+  getQualifiedScoreThreshold,
+  RagService,
+} from "./rag.service";
 import { OpenAIEmbeddings } from "@langchain/openai";
 import { Pinecone } from "@pinecone-database/pinecone";
 
@@ -35,6 +39,22 @@ describe("RagService", () => {
   it("should return threshold", () => {
     const threshold = service.getThreshold();
     expect(threshold).toBe(0.75);
+  });
+
+  it.each([
+    [undefined, DEFAULT_QUALIFIED_SCORE_THRESHOLD],
+    ["abc", DEFAULT_QUALIFIED_SCORE_THRESHOLD],
+    ["0.7", 0.7],
+  ])("RAG_QUALIFIED_SCORE_THRESHOLD=%p resolves to %p", (raw, expected) => {
+    if (raw === undefined) delete process.env.RAG_QUALIFIED_SCORE_THRESHOLD;
+    else process.env.RAG_QUALIFIED_SCORE_THRESHOLD = raw;
+
+    expect(getQualifiedScoreThreshold()).toBe(expected);
+    expect(new RagService().getThreshold()).toBe(expected);
+  });
+
+  it("defaults to the middle of the measured gap", () => {
+    expect(DEFAULT_QUALIFIED_SCORE_THRESHOLD).toBe(0.51);
   });
 
   it("should query similar reasons and return score", async () => {

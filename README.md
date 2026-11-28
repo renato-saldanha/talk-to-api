@@ -67,7 +67,7 @@ O ponto central foi decidir o que fica com o modelo de linguagem e o que fica co
 - **Limites de uso sem estado em memória.** Na Vercel, as instâncias não compartilham memória. Os contadores ficam na tabela `usage_counters` do PostgreSQL e são incrementados de forma atômica (`INSERT ... ON CONFLICT ... RETURNING`). Os limites por IP são checados antes do global, para que requisições bloqueadas não consumam a cota de todos, e o IP é gravado como hash SHA-256, não em texto.
 - **Seed do Pinecone idempotente e autocorretivo.** O seed cria o índice se ele não existir (dimensão de `EMBEDDING_DIMENSIONS`, cosseno, serverless), compara os motivos gravados com a lista do código, regrava só se houver diferença e apaga os que sobraram quando a lista encolhe. Um índice existente com dimensão incompatível interrompe o seed com a causa explícita no log.
 - **Sobe com um comando.** Com Docker, o `entrypoint.sh` espera o PostgreSQL, valida as variáveis, aplica as migrations (com retry), popula o Pinecone e inicia a API. Na Vercel, a aplicação sobe mesmo sem as chaves dos provedores: `GET /health` responde e a rota de mensagens devolve `503` explicando o que falta.
-- **Testes e CI/CD.** 189 testes unitários e de integração e 6 testes e2e (Jest + Supertest), com cobertura de 95% das linhas e 91% dos branches. O GitHub Actions roda lint, Prettier, build e testes a cada push. Na `main`, o CD publica a imagem Docker no GitHub Container Registry.
+- **Testes e CI/CD.** 193 testes unitários e de integração e 6 testes e2e (Jest + Supertest), com cobertura de 95% das linhas e 91% dos branches. O GitHub Actions roda lint, Prettier, build e testes a cada push. Na `main`, o CD publica a imagem Docker no GitHub Container Registry.
 
 ## Stack
 
@@ -155,11 +155,11 @@ O resultado é que toda decisão tem um motivo verificável (um score), o funil 
 
 O lead é qualificado quando a similaridade entre o motivo dele e o motivo forte mais próximo chega a `RAG_QUALIFIED_SCORE_THRESHOLD`. Para escolher o valor, montei um gabarito com 18 casos em [threshold-eval-cases.ts](src/scripts/threshold-eval-cases.ts): dez motivos fortes escritos com outras palavras (dois para cada motivo cadastrado) e oito motivos fracos.
 
-| Embedding | Motivos fortes | Motivos fracos | Acertos com 0,6 |
+| Embedding | Motivos fortes | Motivos fracos | Acertos com 0,51 |
 |---|---|---|---|
 | `text-embedding-3-small` (OpenAI) | 0,611 a 0,860 | 0,306 a 0,412 | 18/18 |
 
-O valor inicial era 0,75, que rejeitaria sete das dez paráfrases legítimas. Baixei para 0,6, que fica no intervalo vazio entre os dois grupos. A folga do lado dos fortes é pequena (0,011): o meio do intervalo, 0,51, daria margem parecida para os dois lados.
+O valor inicial era 0,75, que rejeitaria sete das dez paráfrases legítimas. Depois ficou em 0,6, que também acerta os 18 casos, mas a apenas 0,011 do motivo forte com score mais baixo. O padrão agora é 0,51, o meio do intervalo vazio entre os dois grupos, com folga de cerca de 0,1 para cada lado.
 
 O limiar depende do modelo de embedding. Com os embeddings do Gemini a escala muda: quando a demo usava o Gemini, o limiar 0,6 qualificou "Só estou pesquisando preços". Por isso a demo passou a usar os embeddings da OpenAI, medidos acima. Ao trocar de modelo ou de dimensão, meça de novo:
 
@@ -268,7 +268,7 @@ Todas estão em [.env.example](.env.example). Com Docker Compose, só `LLM_API_K
 | `PINECONE_API_KEY` | Chave do Pinecone (`pcsk_...`) |
 | `PINECONE_INDEX_NAME` | Nome do índice. Se não existir, o seed cria |
 | `PINECONE_ENVIRONMENT` | `gcp-starter` (plano gratuito) cria o índice em `aws/us-east-1` |
-| `RAG_QUALIFIED_SCORE_THRESHOLD` | Score mínimo para qualificar. Padrão `0.6` |
+| `RAG_QUALIFIED_SCORE_THRESHOLD` | Score mínimo para qualificar. Padrão `0.51`, calibrado para `text-embedding-3-small` |
 | `SESSION_EXPIRY_MINUTES` | Minutos sem atividade até a sessão expirar. Padrão `15` |
 | `SKIP_PINECONE_SEED` | `1` pula o seed na subida com Docker |
 | `SEED_PINECONE_ON_BUILD` | `1` roda o seed durante o build na Vercel |
@@ -352,8 +352,8 @@ npm run start:dev
 | `collect_name` | O nome | O nome é extraído da mensagem |
 | `collect_age` | A idade, que define o prazo máximo do financiamento | Chega uma idade inteira entre 1 e 119 anos, ou uma data de nascimento |
 | `collect_purchase_reason` | O motivo para comprar agora | O motivo é extraído e comparado aos motivos fortes |
-| `qualified` | Oferece a simulação gratuita | Score ≥ 0,6. A conversa é encerrada |
-| `rejected` | Oferece conteúdo sobre financiamento | Score < 0,6. A conversa é encerrada |
+| `qualified` | Oferece a simulação gratuita | Score ≥ 0,51. A conversa é encerrada |
+| `rejected` | Oferece conteúdo sobre financiamento | Score < 0,51. A conversa é encerrada |
 
 O status da conversa vai de `active` para `qualified`, `rejected` ou `expired`. A expiração é verificada sempre que a conversa é acessada, comparando `lastActivity` com `SESSION_EXPIRY_MINUTES`.
 
@@ -370,7 +370,7 @@ Ao mudar essa lista, o próximo seed regrava o índice sozinho.
 ## Testes
 
 ```bash
-npm test              # 189 testes unitários e de integração
+npm test              # 193 testes unitários e de integração
 npm run test:cov      # mesmos testes, com cobertura mínima de 85%
 npm run test:e2e      # 6 testes e2e da camada HTTP
 npm run lint && npm run format:check
@@ -378,7 +378,7 @@ npm run lint && npm run format:check
 
 Nenhum teste chama a OpenAI, o Gemini ou o Pinecone: os clientes externos são mockados. Os testes cobrem cada nó do grafo, o grafo completo com o RAG aprovando e falhando, a tradução de erros dos provedores, os limites do modo demonstração, o seed do Pinecone (índice desatualizado, lista que encolheu, dimensão incompatível), a validação de ambiente, o `entrypoint.sh` e as migrations. Os testes e2e sobem o módulo NestJS completo com os serviços mockados e verificam validação de entrada (400), conversa encerrada (409) e o formato das respostas.
 
-Cobertura atual: 95,1% das linhas, 94,1% dos statements, 91,5% dos branches e 100% das funções.
+Cobertura atual: 95,2% das linhas, 94,1% dos statements, 91,9% dos branches e 100% das funções.
 
 O CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda lint, Prettier, build, testes unitários e e2e em pushes e pull requests para a `main`. O CD ([.github/workflows/cd.yml](.github/workflows/cd.yml)) gera a imagem Docker e publica no `ghcr.io` a cada push na `main` e a cada tag `v*`.
 

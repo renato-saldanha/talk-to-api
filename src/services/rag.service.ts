@@ -3,6 +3,18 @@ import { Pinecone } from "@pinecone-database/pinecone";
 import { OpenAIEmbeddings } from "@langchain/openai";
 import { createEmbeddings } from "../core/llm-config";
 
+// Meio do intervalo vazio entre motivos fortes e fracos no gabarito
+// (npm run eval:threshold com text-embedding-3-small): fortes a partir de
+// 0,611, fracos até 0,412. Outro modelo de embedding precisa de nova medição.
+export const DEFAULT_QUALIFIED_SCORE_THRESHOLD = 0.51;
+
+// Valor inválido cai no padrão: com NaN, nenhum score passaria e todo lead
+// seria rejeitado.
+export function getQualifiedScoreThreshold(): number {
+  const value = parseFloat(process.env.RAG_QUALIFIED_SCORE_THRESHOLD || "");
+  return Number.isFinite(value) ? value : DEFAULT_QUALIFIED_SCORE_THRESHOLD;
+}
+
 @Injectable()
 export class RagService {
   private pinecone?: Pinecone;
@@ -12,9 +24,7 @@ export class RagService {
 
   constructor() {
     this.indexName = process.env.PINECONE_INDEX_NAME!;
-    this.threshold = parseFloat(
-      process.env.RAG_QUALIFIED_SCORE_THRESHOLD || "0.6",
-    );
+    this.threshold = getQualifiedScoreThreshold();
   }
 
   // Clientes criados sob demanda: sem chaves a aplicacao ainda sobe (ex.: /health)

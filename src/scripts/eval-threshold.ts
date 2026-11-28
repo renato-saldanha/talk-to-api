@@ -1,6 +1,7 @@
 import { existsSync } from "fs";
 import { createEmbeddings } from "../core/llm-config";
 import { STRONG_REASONS } from "../services/pinecone-seed.service";
+import { getQualifiedScoreThreshold } from "../services/rag.service";
 import { EVAL_CASES } from "./threshold-eval-cases";
 import { ScoredCase, summarize, topScore } from "./threshold-eval";
 
@@ -24,9 +25,7 @@ async function main(): Promise<void> {
   loadEnvFile();
 
   const embeddings = createEmbeddings();
-  const threshold = parseFloat(
-    process.env.RAG_QUALIFIED_SCORE_THRESHOLD || "0.6",
-  );
+  const threshold = getQualifiedScoreThreshold();
 
   // Sequencial e com embedQuery, como o RagService e o seed fazem.
   const references: number[][] = [];
