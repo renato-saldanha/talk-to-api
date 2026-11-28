@@ -1,22 +1,37 @@
 # Changelog
 
-## [Unreleased]
+## [1.1.0] - 2026-11-27
 
 ### Added
 - Provedor de LLM e embeddings configurável por `OPENAI_BASE_URL` (alias `LLM_BASE_URL`) e `EMBEDDING_DIMENSIONS`; uso do Gemini (plano gratuito) documentado no README.
-- Deploy na Vercel (demonstração pública): `vercel.json`, script `vercel-build`, frontend estático servido pela aplicação, `npm run seed:pinecone`.
+- `OPENAI_TEMPERATURE`: temperatura do chat para todos os nós. Modelos de raciocínio, como `gpt-6-luna`, só aceitam `1`.
+- Deploy na Vercel (demonstração pública): `vercel.json`, script `vercel-build`, frontend estático servido pela aplicação, `npm run seed:pinecone` e seed no build com `SEED_PINECONE_ON_BUILD=1`.
 - Proteção da rota de mensagens: limite de 500 caracteres, limites por IP e diário global (`DEMO_MODE=1`, tabela `usage_counters`), respostas `429`/`503` em português para cota excedida ou chave ausente.
 - Frontend: faixa "Modo demonstração", número de telefone fictício por visitante e botão "Nova conversa".
 - `npm run eval:threshold`: mede, num gabarito de 18 motivos fortes e fracos, o score de cada caso contra os motivos fortes e sugere o limiar de qualificação para o modelo de embedding configurado.
 
 ### Changed
+- O funil passa a qualificar leads de financiamento imobiliário (antes, clínica de emagrecimento): novos motivos fortes, prompts e coluna `purchaseReason`. A migration só renomeia, preservando os dados.
+- A pré-triagem pergunta a idade em vez da data de nascimento (coluna `age`). Uma data de nascimento ainda é aceita e convertida em idade; a coluna `birthDate` foi mantida.
+- Limiar padrão de qualificação passa de 0,75 para 0,51, o meio do intervalo entre motivos fortes e fracos no gabarito do `eval:threshold`. Valor inválido em `RAG_QUALIFIED_SCORE_THRESHOLD` cai no padrão.
+- O seed do Pinecone regrava o índice quando a lista de motivos muda e remove os motivos que saíram da lista.
+- Frontend gera um número de telefone novo a cada carregamento. No docker-compose, o nginx serve a interface com `Cache-Control: no-cache`.
 - Nós do agente usam `ChatOpenAI` (chat completions) em vez do endpoint de completions legado.
 - Dimensão do índice Pinecone vem de `EMBEDDING_DIMENSIONS` (padrão 1536); o seed valida a dimensão de índices existentes.
 - Clientes Pinecone e de embeddings são criados sob demanda, e na Vercel a aplicação sobe sem as chaves dos provedores.
 - Erros de chave/cota dos provedores deixam de ser engolidos (antes viravam resposta genérica ou lead rejeitado).
 
 ### Fixed
+- Falha técnica no RAG não rejeita mais o lead: o motivo fica salvo, o agente pede uma nova mensagem e o grafo encerra o turno em vez de entrar em loop.
+- Respostas das etapas de coleta reagem ao que o lead escreveu (perguntas, respostas parciais) e não repetem cumprimentos.
+- A extração copia o motivo com as palavras do lead, mesmo vago, sem o modelo julgar se é bom nem reescrever em terceira pessoa.
+- A resposta usa a idade calculada pelo sistema em vez de recalcular a partir da data de nascimento no histórico.
+- Chave inválida do Gemini responde `503` com mensagem clara. O corpo de erro em lista do Gemini passa a ser lido pelo SDK.
 - Mensagem para conversa expirada responde `410` e para conversa encerrada (`qualified`/`rejected`) responde `409`, com mensagem em português. Antes as duas respondiam `500`.
+
+### Documentation
+- README reestruturado como portfólio: link da demo, funcionalidades, destaques técnicos, arquitetura em Mermaid, decisões técnicas com gabarito reproduzível e limitações conhecidas.
+- Passo a passo de deploy na Vercel com conferência antes de promover (`--skip-domain` + `promote`) e deploy automático.
 
 ## [1.0.3] - 2026-01-29
 

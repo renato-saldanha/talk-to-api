@@ -1,6 +1,6 @@
 {
   "name": "talk-to-api",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "WhatsApp API with LangGraph and RAG for lead qualification",
   "author": "",
   "private": true,
