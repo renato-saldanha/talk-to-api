@@ -4,6 +4,7 @@ import {
   createEmbeddings,
   getEmbeddingDimensions,
   getLlmApiKey,
+  resolveTemperature,
 } from "./llm-config";
 
 jest.mock("@langchain/openai");
@@ -20,6 +21,7 @@ describe("llm-config", () => {
     delete process.env.OPENAI_MODEL;
     delete process.env.OPENAI_EMBEDDING_MODEL;
     delete process.env.EMBEDDING_DIMENSIONS;
+    delete process.env.OPENAI_TEMPERATURE;
   });
 
   afterAll(() => {
@@ -39,6 +41,28 @@ describe("llm-config", () => {
 
     expect(model.frequencyPenalty).toBeUndefined();
     expect(model.presencePenalty).toBeUndefined();
+  });
+
+  it.each([
+    [undefined, 0.7],
+    ["  ", 0.7],
+    ["1", 1],
+    ["0", 0],
+    ["abc", 0.7],
+  ])("OPENAI_TEMPERATURE=%p resolves to %p", (raw, expected) => {
+    if (raw !== undefined) process.env.OPENAI_TEMPERATURE = raw;
+    expect(resolveTemperature(0.7)).toBe(expected);
+  });
+
+  it("applies OPENAI_TEMPERATURE to the chat model", () => {
+    process.env.OPENAI_MODEL = "gpt-6-luna";
+    process.env.OPENAI_TEMPERATURE = "1";
+
+    createChatModel(0.7);
+
+    expect(ChatOpenAI).toHaveBeenCalledWith(
+      expect.objectContaining({ modelName: "gpt-6-luna", temperature: 1 }),
+    );
   });
 
   it("keeps OpenAI defaults", () => {
