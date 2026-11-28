@@ -135,7 +135,7 @@ Aqui o trabalho é dividido:
 
 | Responsabilidade | Quem faz | Como |
 |---|---|---|
-| Extrair nome, idade e motivo do texto livre | LLM | Prompt que exige JSON. A idade só é aceita se for inteira e plausível |
+| Extrair nome, idade e motivo do texto livre | LLM | Prompt que exige JSON. A idade só é aceita se for inteira e plausível. O motivo é copiado com as palavras do lead, mesmo que vago, sem o modelo avaliar se é bom |
 | Decidir a etapa do funil | Código | `detect` e `validate`, funções puras sobre o estado |
 | Qualificar o lead | Código + embeddings | Similaridade de cosseno com os motivos fortes, comparada a um limiar |
 | Escrever a resposta | LLM | Um prompt por etapa, com o histórico e regras de conversa |

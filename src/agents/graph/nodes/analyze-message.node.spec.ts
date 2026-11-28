@@ -1,4 +1,7 @@
-import { analyzeMessageNode } from "./analyze-message.node";
+import {
+  analyzeMessageNode,
+  PURCHASE_REASON_RULES,
+} from "./analyze-message.node";
 import { ConversationState } from "../../state/conversation-state";
 import { FunnelStep } from "@prisma/client";
 import { ChatOpenAI } from "@langchain/openai";
@@ -322,5 +325,29 @@ describe("analyzeMessageNode", () => {
     await expect(analyzeMessageNode(state)).rejects.toMatchObject({
       status: 429,
     });
+  });
+
+  it("should keep a vague reason so the RAG decides, not the model", async () => {
+    const state: ConversationState = {
+      phoneNumber: "5511999999999",
+      messages: [{ role: "user", content: "Só estou pesquisando preços" }],
+      name: "Ana",
+      age: 30,
+      purchaseReason: null,
+      qualified: null,
+      funnelStep: FunnelStep.collect_purchase_reason,
+    };
+    jest.spyOn(mockLLM, "invoke").mockResolvedValue({
+      content:
+        '{"name": null, "age": null, "purchaseReason": "Só estou pesquisando preços"}',
+    } as any);
+
+    const result = await analyzeMessageNode(state);
+
+    expect(result.purchaseReason).toBe("Só estou pesquisando preços");
+    const prompt = (mockLLM.invoke as jest.Mock).mock.calls[0][0];
+    expect(prompt).toContain(PURCHASE_REASON_RULES);
+    expect(PURCHASE_REASON_RULES).toContain("Não avalie se o motivo é bom");
+    expect(PURCHASE_REASON_RULES).toContain("sem reescrever");
   });
 });

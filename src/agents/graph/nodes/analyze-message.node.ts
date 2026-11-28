@@ -2,6 +2,15 @@ import { ConversationState } from "../../state/conversation-state";
 import { createChatModel } from "../../../core/llm-config";
 import { isProviderError } from "../../../core/provider-errors";
 
+// A qualificação é decidida depois, pela similaridade do motivo com os motivos
+// fortes. Sem estas regras o modelo julgava o motivo (descartava "só estou
+// pesquisando preços") e o reescrevia em terceira pessoa, e o RAG comparava a
+// reescrita em vez das palavras do lead.
+export const PURCHASE_REASON_RULES = `Regras para purchaseReason:
+- Use as palavras do próprio usuário, sem reescrever, resumir ou passar para a terceira pessoa (ex.: "Cansei de pagar aluguel", e não "Cansou de pagar aluguel").
+- Extraia mesmo que o motivo pareça fraco ou vago (ex.: "Só estou pesquisando preços", "curiosidade"). Não avalie se o motivo é bom: essa decisão é feita depois, pelo sistema.
+- Use null apenas se a mensagem não trouxer motivo nenhum (ex.: uma pergunta como "o que vocês fazem?" ou só um cumprimento).`;
+
 // O modelo pode devolver a idade como número ou texto ("35"); qualquer coisa
 // fora de uma idade plausível é tratada como não informada.
 export function parseAge(value: unknown): number | null {
@@ -39,6 +48,8 @@ Retorne APENAS um objeto JSON com as chaves exatas:
 - name: nome extraído (se houver na mensagem, senão null)
 - age: idade em anos, como número inteiro (ex.: 35). Se o usuário informar a data de nascimento, calcule a idade considerando que hoje é ${today}. Se não houver, null
 - purchaseReason: motivo para comprar o imóvel extraído (se houver, senão null)
+
+${PURCHASE_REASON_RULES}
 
 Retorne SOMENTE JSON válido, sem outro texto.`;
 
