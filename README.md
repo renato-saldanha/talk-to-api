@@ -12,7 +12,7 @@ API que faz a pré-triagem de leads de financiamento imobiliário em conversas d
 
 ### [▶ Abrir a demo](https://talk-to-api-pi.vercel.app)
 
-Não precisa de cadastro. Siga o funil e teste os dois desfechos: um motivo forte como "Quero sair do aluguel e ter minha casa própria" leva a **qualified**, e um motivo fraco como "Só estou pesquisando preços" leva a **rejected**. Também dá para responder com a data de nascimento no lugar da idade, ou perguntar ao agente por que ele precisa saber a sua idade. A demo roda no plano gratuito do Gemini, com limite de mensagens por IP e por dia. Os dados são fictícios: não informe dados pessoais reais.
+Não precisa de cadastro. Siga o funil e teste os dois desfechos: um motivo forte como "Quero sair do aluguel e ter minha casa própria" leva a **qualified**. Com um motivo vago como "Só estou pesquisando preços", o agente pergunta se existe um motivo concreto e, se não houver, encerra em **rejected**. Também dá para responder com a data de nascimento no lugar da idade, ou perguntar ao agente por que ele precisa saber a sua idade. A demo usa a OpenAI (`gpt-6-luna` e `text-embedding-3-small`), com limite de mensagens por IP e por dia. Os dados são fictícios: não informe dados pessoais reais.
 
 Uma conversa típica (ilustrativa: as respostas são geradas pelo modelo e mudam a cada execução):
 
@@ -171,7 +171,7 @@ docker compose up --build
 
 Na primeira subida, a API aplica as migrations, cria o índice no Pinecone se ele não existir e grava os motivos fortes. Não há nenhum passo manual.
 
-Pela interface, siga o funil e teste os dois desfechos: um motivo forte como "Quero sair do aluguel e ter minha casa própria" leva a **qualified**, e um motivo fraco como "Só estou pesquisando preços" leva a **rejected**. A interface gera um número de telefone fictício a cada carregamento, e o botão **Nova conversa** gera outro, para não cair numa conversa já encerrada. Mais detalhes em [frontend/README.md](frontend/README.md).
+Pela interface, siga o funil e teste os dois desfechos: um motivo forte como "Quero sair do aluguel e ter minha casa própria" leva a **qualified**. Com um motivo vago como "Só estou pesquisando preços", o agente pergunta se existe um motivo concreto e, se não houver, encerra em **rejected**. A interface gera um número de telefone fictício a cada carregamento, e o botão **Nova conversa** gera outro, para não cair numa conversa já encerrada. Mais detalhes em [frontend/README.md](frontend/README.md).
 
 Pelo terminal:
 
@@ -313,7 +313,7 @@ msg "Quero sair do aluguel e ter minha casa própria"         # motivo forte: qu
 curl -s "$URL/conversations/$P/status"; echo
 ```
 
-Para ver o caminho `rejected`, use outro número e o motivo "Só estou pesquisando preços". Fora de `localhost`, a interface exibe a faixa "Modo demonstração".
+Para ver o caminho `rejected`, use outro número e responda ao motivo com algo como "Não tenho motivo específico, é só curiosidade mesmo". Fora de `localhost`, a interface exibe a faixa "Modo demonstração".
 
 </details>
 
