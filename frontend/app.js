@@ -4,9 +4,11 @@
 const IS_LOCAL = ['localhost', '127.0.0.1', ''].includes(window.location.hostname);
 const IS_DEMO = !IS_LOCAL;
 let API_URL = IS_LOCAL ? 'http://localhost:8000' : window.location.origin;
-let currentPhoneNumber = IS_DEMO ? randomPhoneNumber() : '5511999999999';
+let currentPhoneNumber = randomPhoneNumber();
 
-// Numero ficticio por visitante, para que conversas finalizadas de outras pessoas nao interfiram
+// Numero ficticio novo a cada carregamento (local e demo): reaproveitar o mesmo
+// numero cai em conversa ja encerrada (qualified/rejected) ou expirada, e a API
+// recusa novas mensagens. Na demo, tambem evita interferencia entre visitantes.
 function randomPhoneNumber() {
     const digits = Array.from({ length: 8 }, () => Math.floor(Math.random() * 10)).join('');
     return `55119${digits}`;

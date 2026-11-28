@@ -47,7 +47,7 @@ php -S localhost:3000
 ## Configuração
 
 1. Abra `http://localhost:3000` no navegador
-2. Configure o número de telefone (padrão: 5511999999999)
+2. O número de telefone é gerado a cada carregamento da página (número fictício novo, para não cair numa conversa já encerrada); pode ser editado
 3. Configure a URL da API (padrão: http://localhost:8000)
 4. Clique em "Verificar Status" para ver o status atual da conversa
 5. Digite uma mensagem e clique em "Enviar" ou pressione Enter
