@@ -81,6 +81,28 @@ describe("RagService", () => {
     expect(score).toBe(0);
   });
 
+  it("should propagate query errors instead of scoring 0", async () => {
+    const mockIndex = {
+      query: jest
+        .fn()
+        .mockRejectedValue(
+          new Error("Vector dimension 1536 does not match the dimension 768"),
+        ),
+    };
+    (Pinecone as unknown as jest.Mock).mockImplementation(() => ({
+      index: jest.fn().mockReturnValue(mockIndex),
+    }));
+    (OpenAIEmbeddings as unknown as jest.Mock).mockImplementation(() => ({
+      embedQuery: jest.fn().mockResolvedValue([0.1, 0.2, 0.3]),
+    }));
+
+    const newService = new RagService();
+
+    await expect(newService.isQualified("test reason")).rejects.toThrow(
+      "does not match the dimension",
+    );
+  });
+
   it("should return true for qualified reason", async () => {
     jest.spyOn(service, "querySimilarReasons").mockResolvedValue(0.85);
 

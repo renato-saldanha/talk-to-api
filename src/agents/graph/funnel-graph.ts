@@ -87,7 +87,15 @@ export function createFunnelGraph(ragService: RagService) {
     },
   );
 
-  (workflow as any).addEdge("queryPinecone", "detect");
+  // Sem decisão do RAG (falha técnica), encerra o turno com o aviso do nó.
+  // Voltar para "detect" com `qualified` nulo faria validate -> queryPinecone em loop.
+  (workflow as any).addConditionalEdges(
+    "queryPinecone",
+    (state: ConversationState) =>
+      state.qualified === null || state.qualified === undefined
+        ? END
+        : "detect",
+  );
   (workflow as any).addEdge("generate", END);
 
   return (workflow as any).compile();

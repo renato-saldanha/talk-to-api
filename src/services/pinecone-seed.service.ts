@@ -93,7 +93,9 @@ export class PineconeSeedService {
 
   private getServerlessSpec(): { cloud: "aws" | "gcp"; region: string } {
     const env = (this.environment || "").toLowerCase();
-    if (env.startsWith("gcp")) {
+    // "gcp-starter" é o nome legado do plano gratuito, que hoje só aceita
+    // índices serverless em aws/us-east-1 (gcp/us-central1 responde 400).
+    if (env.startsWith("gcp") && env !== "gcp-starter") {
       return { cloud: "gcp", region: "us-central1" };
     }
     return { cloud: "aws", region: "us-east-1" };

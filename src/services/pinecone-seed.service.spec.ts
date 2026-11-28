@@ -96,6 +96,41 @@ describe("PineconeSeedService", () => {
 
     expect(mockPinecone.createIndex).toHaveBeenCalled();
     const createCall = (mockPinecone.createIndex as jest.Mock).mock.calls[0][0];
+    // gcp-starter = plano gratuito, que só aceita aws/us-east-1.
+    expect(createCall.spec?.serverless?.cloud).toBe("aws");
+    expect(createCall.spec?.serverless?.region).toBe("us-east-1");
+
+    global.setTimeout = originalSetTimeout;
+  });
+
+  it("should use gcp/us-central1 for a paid gcp environment", async () => {
+    process.env.SKIP_PINECONE_SEED = "0";
+    process.env.PINECONE_ENVIRONMENT = "gcp-us-central1";
+
+    const originalSetTimeout = global.setTimeout;
+    global.setTimeout = jest.fn((fn: any) => {
+      fn();
+      return {} as any;
+    }) as any;
+
+    const mockIndex = {
+      describeIndexStats: jest.fn().mockResolvedValue({ totalRecordCount: 0 }),
+      upsert: jest.fn().mockResolvedValue({}),
+    };
+    const mockPinecone = {
+      index: jest.fn().mockReturnValue(mockIndex),
+      listIndexes: jest.fn().mockResolvedValue({ indexes: [] }),
+      createIndex: jest.fn().mockResolvedValue({}),
+    };
+    (Pinecone as unknown as jest.Mock).mockImplementation(() => mockPinecone);
+    (OpenAIEmbeddings as unknown as jest.Mock).mockImplementation(() => ({
+      embedQuery: jest.fn().mockResolvedValue(new Array(1536).fill(0.1)),
+    }));
+
+    const newService = new PineconeSeedService();
+    await newService.seed();
+
+    const createCall = (mockPinecone.createIndex as jest.Mock).mock.calls[0][0];
     expect(createCall.spec?.serverless?.cloud).toBe("gcp");
     expect(createCall.spec?.serverless?.region).toBe("us-central1");
 

@@ -2,7 +2,6 @@ import { Injectable } from "@nestjs/common";
 import { Pinecone } from "@pinecone-database/pinecone";
 import { OpenAIEmbeddings } from "@langchain/openai";
 import { createEmbeddings } from "../core/llm-config";
-import { isProviderError } from "../core/provider-errors";
 
 @Injectable()
 export class RagService {
@@ -35,29 +34,23 @@ export class RagService {
     return this.embeddings;
   }
 
+  // Erros sobem para quem chamou: devolver 0 aqui transformava qualquer falha
+  // (ex.: índice com dimensão diferente do embedding) em "lead não qualificado".
   async querySimilarReasons(reason: string): Promise<number> {
-    try {
-      const embedding = await this.getEmbeddings().embedQuery(reason);
-      const index = this.getPinecone().index(this.indexName);
+    const embedding = await this.getEmbeddings().embedQuery(reason);
+    const index = this.getPinecone().index(this.indexName);
 
-      const queryResponse = await index.query({
-        vector: embedding,
-        topK: 1,
-        includeMetadata: true,
-      });
+    const queryResponse = await index.query({
+      vector: embedding,
+      topK: 1,
+      includeMetadata: true,
+    });
 
-      if (queryResponse.matches && queryResponse.matches.length > 0) {
-        return queryResponse.matches[0].score || 0;
-      }
-
-      return 0;
-    } catch (error) {
-      if (isProviderError(error)) {
-        throw error;
-      }
-      console.error("Error querying Pinecone:", error);
-      return 0;
+    if (queryResponse.matches && queryResponse.matches.length > 0) {
+      return queryResponse.matches[0].score || 0;
     }
+
+    return 0;
   }
 
   async isQualified(reason: string): Promise<boolean> {
