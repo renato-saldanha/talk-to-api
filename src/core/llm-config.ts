@@ -2,9 +2,45 @@ import { ChatOpenAI, OpenAIEmbeddings } from "@langchain/openai";
 
 export const DEFAULT_EMBEDDING_DIMENSIONS = 1536;
 
+type Fetch = typeof globalThis.fetch;
+
+// O Gemini (API compatível com a OpenAI) devolve erros dentro de uma lista,
+// [{"error": {...}}], e o SDK da OpenAI espera {"error": {...}}. Sem esta
+// normalização a mensagem se perde ("400 status code (no body)") e uma chave
+// inválida aparece ao lead como erro genérico em vez de 503.
+export function unwrapListErrorBodies(baseFetch: Fetch): Fetch {
+  return async (input, init) => {
+    const response = await baseFetch(input, init);
+    if (response.ok) return response;
+
+    const text = await response.text();
+    let body = text;
+    try {
+      const parsed = JSON.parse(text);
+      if (Array.isArray(parsed) && parsed.length === 1 && parsed[0]?.error) {
+        body = JSON.stringify(parsed[0]);
+      }
+    } catch {
+      // Corpo que não é JSON segue como veio.
+    }
+
+    // O corpo já foi lido e decodificado: tamanho e compressão originais não valem mais.
+    const headers = new Headers(response.headers);
+    headers.delete("content-length");
+    headers.delete("content-encoding");
+    return new Response(body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  };
+}
+
 function baseConfiguration() {
   const baseURL = process.env.OPENAI_BASE_URL || process.env.LLM_BASE_URL;
-  return baseURL ? { baseURL } : undefined;
+  return baseURL
+    ? { baseURL, fetch: unwrapListErrorBodies(globalThis.fetch) }
+    : undefined;
 }
 
 export function getLlmApiKey(): string | undefined {

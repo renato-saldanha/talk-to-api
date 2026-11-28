@@ -5,6 +5,7 @@ import {
   getEmbeddingDimensions,
   getLlmApiKey,
   resolveTemperature,
+  unwrapListErrorBodies,
 } from "./llm-config";
 
 jest.mock("@langchain/openai");
@@ -102,6 +103,7 @@ describe("llm-config", () => {
         temperature: 0.8,
         configuration: {
           baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
+          fetch: expect.any(Function),
         },
       }),
     );
@@ -122,9 +124,56 @@ describe("llm-config", () => {
 
     expect(ChatOpenAI).toHaveBeenCalledWith(
       expect.objectContaining({
-        configuration: { baseURL: "https://example.test/v1" },
+        configuration: {
+          baseURL: "https://example.test/v1",
+          fetch: expect.any(Function),
+        },
       }),
     );
     expect(getEmbeddingDimensions()).toBe(1536);
+  });
+
+  describe("unwrapListErrorBodies", () => {
+    const respondWith = (response: Response) =>
+      unwrapListErrorBodies(jest.fn().mockResolvedValue(response));
+
+    it("turns a Gemini error list into the object the OpenAI SDK reads", async () => {
+      const geminiBody =
+        '[{"error": {"code": 400, "message": "Please pass a valid API key", "status": "INVALID_ARGUMENT"}}]';
+      const fetch = respondWith(
+        new Response(geminiBody, {
+          status: 400,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+
+      const response = await fetch("https://example.test/v1/chat/completions");
+
+      expect(response.status).toBe(400);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      expect(await response.json()).toEqual({
+        error: {
+          code: 400,
+          message: "Please pass a valid API key",
+          status: "INVALID_ARGUMENT",
+        },
+      });
+    });
+
+    it("returns successful responses untouched", async () => {
+      const ok = new Response('{"choices": []}', { status: 200 });
+      expect(await respondWith(ok)("https://example.test")).toBe(ok);
+    });
+
+    it.each([
+      ['{"error": {"message": "already an object"}}'],
+      ["upstream exploded"],
+    ])("keeps other error bodies as they came: %s", async (body) => {
+      const response = await respondWith(new Response(body, { status: 500 }))(
+        "https://example.test",
+      );
+      expect(response.status).toBe(500);
+      expect(await response.text()).toBe(body);
+    });
   });
 });
