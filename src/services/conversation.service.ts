@@ -45,7 +45,7 @@ export class ConversationService {
       status?: Status;
       funnelStep?: FunnelStep;
       name?: string;
-      birthDate?: Date;
+      age?: number;
       purchaseReason?: string;
       qualified?: boolean;
     },
@@ -83,9 +83,7 @@ export class ConversationService {
       funnelStep: conversation.funnelStep,
       variables: {
         name: conversation.name || undefined,
-        birthDate: conversation.birthDate
-          ? conversation.birthDate.toISOString().split("T")[0]
-          : undefined,
+        age: conversation.age ?? undefined,
         purchaseReason: conversation.purchaseReason || undefined,
       },
     };

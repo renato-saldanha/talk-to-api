@@ -44,7 +44,7 @@ describe("ConversationsController", () => {
         funnelStep: FunnelStep.collect_name,
         variables: {
           name: undefined,
-          birthDate: undefined,
+          age: undefined,
           purchaseReason: undefined,
         },
       },
@@ -80,7 +80,7 @@ describe("ConversationsController", () => {
       funnelStep: FunnelStep.collect_name,
       variables: {
         name: undefined,
-        birthDate: undefined,
+        age: undefined,
         purchaseReason: undefined,
       },
     };

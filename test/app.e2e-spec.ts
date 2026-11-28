@@ -54,7 +54,7 @@ describe("App (e2e)", () => {
             funnelStep: "collect_name",
             variables: {
               name: undefined,
-              birthDate: undefined,
+              age: undefined,
               purchaseReason: undefined,
             },
           },
@@ -65,7 +65,7 @@ describe("App (e2e)", () => {
           funnelStep: "collect_name",
           variables: {
             name: undefined,
-            birthDate: undefined,
+            age: undefined,
             purchaseReason: undefined,
           },
         }),

@@ -24,7 +24,7 @@ const statusBadge = document.getElementById('statusBadge');
 const conversationStatus = document.getElementById('conversationStatus');
 const funnelStep = document.getElementById('funnelStep');
 const conversationName = document.getElementById('conversationName');
-const conversationBirthDate = document.getElementById('conversationBirthDate');
+const conversationAge = document.getElementById('conversationAge');
 const conversationReason = document.getElementById('conversationReason');
 
 // Initialize
@@ -183,16 +183,11 @@ const STATUS_PT = {
 
 const STAGE_PT = {
     collect_name: 'Coletando nome',
-    collect_birth_date: 'Coletando data de nascimento',
+    collect_age: 'Coletando idade',
     collect_purchase_reason: 'Coletando motivo',
     qualified: 'Qualificada',
     rejected: 'Rejeitada'
 };
-
-function formatBirthDate(value) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || '');
-    return match ? `${match[3]}/${match[2]}/${match[1]}` : (value || '-');
-}
 
 function updateConversationInfo(conversation) {
     if (!conversation) {
@@ -212,7 +207,7 @@ function updateConversationInfo(conversation) {
     
     const variables = conversation.variables || {};
     conversationName.textContent = variables.name || '-';
-    conversationBirthDate.textContent = formatBirthDate(variables.birthDate);
+    conversationAge.textContent = variables.age ? `${variables.age} anos` : '-';
     conversationReason.textContent = variables.purchaseReason || '-';
 }
 
@@ -222,7 +217,7 @@ function resetConversationInfo() {
     conversationStatus.textContent = '-';
     funnelStep.textContent = '-';
     conversationName.textContent = '-';
-    conversationBirthDate.textContent = '-';
+    conversationAge.textContent = '-';
     conversationReason.textContent = '-';
 }
 

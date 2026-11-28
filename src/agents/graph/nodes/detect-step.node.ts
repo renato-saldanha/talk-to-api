@@ -16,8 +16,8 @@ export function detectStepNode(
     return { funnelStep: FunnelStep.collect_name };
   }
 
-  if (!state.birthDate) {
-    return { funnelStep: FunnelStep.collect_birth_date };
+  if (state.age === null || state.age === undefined) {
+    return { funnelStep: FunnelStep.collect_age };
   }
 
   if (!state.purchaseReason) {

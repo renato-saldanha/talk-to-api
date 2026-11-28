@@ -18,7 +18,7 @@ describe("createFunnelGraph", () => {
     phoneNumber: "5511999999999",
     messages: [{ role: "user", content: reason }],
     name: "Maria",
-    birthDate: "1990-03-15",
+    age: 35,
     purchaseReason: null,
     qualified: null,
     funnelStep: FunnelStep.collect_purchase_reason,
@@ -30,7 +30,7 @@ describe("createFunnelGraph", () => {
       prompt.includes("Retorne APENAS um objeto JSON")
         ? JSON.stringify({
             name: null,
-            birthDate: null,
+            age: null,
             purchaseReason: reason,
           })
         : "resposta gerada",

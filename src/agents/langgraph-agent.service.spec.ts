@@ -47,7 +47,7 @@ describe("LangGraphAgentService", () => {
       [{ role: "user", content: "Hello" }],
       {
         name: null,
-        birthDate: null,
+        age: null,
         purchaseReason: null,
         qualified: null,
         funnelStep: FunnelStep.collect_name,
