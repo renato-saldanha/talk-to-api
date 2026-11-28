@@ -9,8 +9,8 @@ export async function analyzeMessageNode(
 
   const lastMessage = state.messages[state.messages.length - 1];
   const prompt = `Analise a mensagem do usuário e extraia as informações relevantes.
-O usuário está em um fluxo para coletar: nome, data de nascimento e motivo para emagrecer.
-A mensagem pode estar em português (ex.: "Meu nome é Maria", "15/03/1990", "Preciso fazer cirurgia").
+O usuário está em um fluxo de financiamento imobiliário para coletar: nome, data de nascimento e motivo para comprar um imóvel.
+A mensagem pode estar em português (ex.: "Meu nome é Maria", "15/03/1990", "Quero sair do aluguel").
 
 Mensagem do usuário: "${lastMessage.content}"
 
@@ -23,13 +23,13 @@ ${state.messages
 Estado atual:
 - Nome: ${state.name || "não coletado"}
 - Data de nascimento: ${state.birthDate || "não coletado"}
-- Motivo para emagrecer: ${state.weightLossReason || "não coletado"}
+- Motivo para comprar o imóvel: ${state.purchaseReason || "não coletado"}
 - Etapa do funil: ${state.funnelStep}
 
 Retorne APENAS um objeto JSON com as chaves exatas:
 - name: nome extraído (se houver na mensagem, senão null)
 - birthDate: data de nascimento em YYYY-MM-DD (ex.: 1990-03-15; se houver, senão null)
-- weightLossReason: motivo para emagrecer extraído (se houver, senão null)
+- purchaseReason: motivo para comprar o imóvel extraído (se houver, senão null)
 
 Retorne SOMENTE JSON válido, sem outro texto.`;
 
@@ -46,7 +46,7 @@ Retorne SOMENTE JSON válido, sem outro texto.`;
       return {
         name: extracted.name || state.name,
         birthDate: extracted.birthDate || state.birthDate,
-        weightLossReason: extracted.weightLossReason || state.weightLossReason,
+        purchaseReason: extracted.purchaseReason || state.purchaseReason,
       };
     }
   } catch (error) {

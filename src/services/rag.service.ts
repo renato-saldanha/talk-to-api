@@ -13,7 +13,7 @@ export class RagService {
   constructor() {
     this.indexName = process.env.PINECONE_INDEX_NAME!;
     this.threshold = parseFloat(
-      process.env.RAG_QUALIFIED_SCORE_THRESHOLD || "0.75",
+      process.env.RAG_QUALIFIED_SCORE_THRESHOLD || "0.6",
     );
   }
 

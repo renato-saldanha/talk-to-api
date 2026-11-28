@@ -48,7 +48,7 @@ export class ConversationsService {
         birthDate: conversation.birthDate
           ? conversation.birthDate.toISOString().split("T")[0]
           : null,
-        weightLossReason: conversation.weightLossReason,
+        purchaseReason: conversation.purchaseReason,
         qualified: conversation.qualified,
         funnelStep: conversation.funnelStep,
       },
@@ -59,7 +59,7 @@ export class ConversationsService {
       birthDate: agentState.birthDate
         ? new Date(agentState.birthDate)
         : undefined,
-      weightLossReason: agentState.weightLossReason,
+      purchaseReason: agentState.purchaseReason,
       qualified: agentState.qualified,
       funnelStep: agentState.funnelStep,
     };
@@ -97,7 +97,7 @@ export class ConversationsService {
           birthDate: updatedConversation.birthDate
             ? updatedConversation.birthDate.toISOString().split("T")[0]
             : undefined,
-          weightLossReason: updatedConversation.weightLossReason || undefined,
+          purchaseReason: updatedConversation.purchaseReason || undefined,
         },
       },
     };

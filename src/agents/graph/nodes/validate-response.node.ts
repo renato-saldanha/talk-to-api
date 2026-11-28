@@ -14,12 +14,12 @@ export function validateResponseNode(
 
   if (currentStep === FunnelStep.collect_birth_date) {
     if (state.birthDate && state.birthDate.trim().length > 0) {
-      return { funnelStep: FunnelStep.collect_weight_loss_reason };
+      return { funnelStep: FunnelStep.collect_purchase_reason };
     }
   }
 
-  if (currentStep === FunnelStep.collect_weight_loss_reason) {
-    if (state.weightLossReason && state.weightLossReason.trim().length > 0) {
+  if (currentStep === FunnelStep.collect_purchase_reason) {
+    if (state.purchaseReason && state.purchaseReason.trim().length > 0) {
       return {};
     }
   }

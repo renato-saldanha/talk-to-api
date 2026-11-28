@@ -19,7 +19,7 @@ describe("ConversationsService", () => {
     finishedAt: null,
     name: null,
     birthDate: null,
-    weightLossReason: null,
+    purchaseReason: null,
     qualified: null,
   };
 
@@ -61,7 +61,7 @@ describe("ConversationsService", () => {
       messages: [],
       name: "John",
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_birth_date,
       response: "What is your birth date?",
@@ -148,7 +148,7 @@ describe("ConversationsService", () => {
       variables: {
         name: undefined,
         birthDate: undefined,
-        weightLossReason: undefined,
+        purchaseReason: undefined,
       },
     };
 
@@ -167,7 +167,7 @@ describe("ConversationsService", () => {
       messages: [],
       name: "John",
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_birth_date,
       response: "Response",
@@ -205,7 +205,7 @@ describe("ConversationsService", () => {
       messages: [],
       name: "John",
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_birth_date,
       response: "Response",
@@ -244,9 +244,9 @@ describe("ConversationsService", () => {
       messages: [],
       name: "John",
       birthDate: "1990-01-01",
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
-      funnelStep: FunnelStep.collect_weight_loss_reason,
+      funnelStep: FunnelStep.collect_purchase_reason,
       response: "What is your reason?",
     };
 
@@ -254,7 +254,7 @@ describe("ConversationsService", () => {
       ...mockConversation,
       name: "John",
       birthDate: new Date("1990-01-01"),
-      funnelStep: FunnelStep.collect_weight_loss_reason,
+      funnelStep: FunnelStep.collect_purchase_reason,
     };
 
     jest
@@ -305,7 +305,7 @@ describe("ConversationsService", () => {
       messages: [],
       name: "John",
       birthDate: "1990-01-01",
-      weightLossReason: "Health",
+      purchaseReason: "Sair do aluguel",
       qualified: true,
       funnelStep: FunnelStep.qualified,
       response: "Congratulations!",
@@ -322,7 +322,7 @@ describe("ConversationsService", () => {
         id: "1",
         conversationId: "1",
         role: "user",
-        content: "Health reasons",
+        content: "Quero sair do aluguel",
         timestamp: new Date(),
       },
     ] as any);
@@ -333,7 +333,7 @@ describe("ConversationsService", () => {
       funnelStep: FunnelStep.qualified,
     });
 
-    await service.processMessage("5511999999999", "Health reasons");
+    await service.processMessage("5511999999999", "Quero sair do aluguel");
 
     expect(conversationService.updateConversation).toHaveBeenCalledWith(
       "5511999999999",
@@ -351,7 +351,7 @@ describe("ConversationsService", () => {
       messages: [],
       name: "John",
       birthDate: "1990-01-01",
-      weightLossReason: "Beauty",
+      purchaseReason: "Curiosidade",
       qualified: false,
       funnelStep: FunnelStep.rejected,
       response: "Sorry",
@@ -368,7 +368,7 @@ describe("ConversationsService", () => {
         id: "1",
         conversationId: "1",
         role: "user",
-        content: "Beauty reasons",
+        content: "Só pesquisando",
         timestamp: new Date(),
       },
     ] as any);
@@ -379,7 +379,7 @@ describe("ConversationsService", () => {
       funnelStep: FunnelStep.rejected,
     });
 
-    await service.processMessage("5511999999999", "Beauty reasons");
+    await service.processMessage("5511999999999", "Só pesquisando");
 
     expect(conversationService.updateConversation).toHaveBeenCalledWith(
       "5511999999999",

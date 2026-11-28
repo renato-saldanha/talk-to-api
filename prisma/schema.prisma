@@ -8,18 +8,18 @@ datasource db {
 }
 
 model Conversation {
-  id                String      @id @default(uuid())
-  phoneNumber       String      @unique
-  status            Status      @default(active)
-  funnelStep        FunnelStep  @default(collect_name)
-  lastActivity      DateTime    @default(now())
-  createdAt         DateTime    @default(now())
-  finishedAt        DateTime?
-  name              String?
-  birthDate         DateTime?
-  weightLossReason  String?
-  qualified         Boolean?
-  messages          Message[]
+  id             String     @id @default(uuid())
+  phoneNumber    String     @unique
+  status         Status     @default(active)
+  funnelStep     FunnelStep @default(collect_name)
+  lastActivity   DateTime   @default(now())
+  createdAt      DateTime   @default(now())
+  finishedAt     DateTime?
+  name           String?
+  birthDate      DateTime?
+  purchaseReason String?
+  qualified      Boolean?
+  messages       Message[]
 
   @@map("conversations")
 }
@@ -34,18 +34,18 @@ enum Status {
 enum FunnelStep {
   collect_name
   collect_birth_date
-  collect_weight_loss_reason
+  collect_purchase_reason
   qualified
   rejected
 }
 
 model Message {
-  id              String       @id @default(uuid())
-  conversationId  String
-  role            String
-  content         String       @db.Text
-  timestamp       DateTime     @default(now())
-  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  id             String       @id @default(uuid())
+  conversationId String
+  role           String
+  content        String       @db.Text
+  timestamp      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@map("messages")
 }

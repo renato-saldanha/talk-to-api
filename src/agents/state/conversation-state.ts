@@ -5,7 +5,7 @@ export interface ConversationState {
   messages: Array<{ role: string; content: string }>;
   name: string | null;
   birthDate: string | null;
-  weightLossReason: string | null;
+  purchaseReason: string | null;
   qualified: boolean | null;
   funnelStep: FunnelStep;
   response?: string;

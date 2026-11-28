@@ -55,7 +55,7 @@ describe("App (e2e)", () => {
             variables: {
               name: undefined,
               birthDate: undefined,
-              weightLossReason: undefined,
+              purchaseReason: undefined,
             },
           },
         }),
@@ -66,7 +66,7 @@ describe("App (e2e)", () => {
           variables: {
             name: undefined,
             birthDate: undefined,
-            weightLossReason: undefined,
+            purchaseReason: undefined,
           },
         }),
       })

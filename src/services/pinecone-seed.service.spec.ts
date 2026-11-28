@@ -39,13 +39,22 @@ describe("PineconeSeedService", () => {
     expect(true).toBe(true);
   });
 
-  it("should skip seed when index already has data", async () => {
+  // Registros como o seed grava: reason-1..N com o texto na metadata.
+  const recordsFor = (texts: string[]) =>
+    Object.fromEntries(
+      texts.map((text, i) => [`reason-${i + 1}`, { metadata: { text } }]),
+    );
+
+  it("should skip seed when index already has the current reasons", async () => {
     process.env.SKIP_PINECONE_SEED = "0";
 
+    const current = (new PineconeSeedService() as any).strongReasons;
     const mockIndex = {
       describeIndexStats: jest.fn().mockResolvedValue({
-        totalRecordCount: 10,
+        totalRecordCount: current.length,
       }),
+      fetch: jest.fn().mockResolvedValue({ records: recordsFor(current) }),
+      upsert: jest.fn(),
     };
     const mockPinecone = {
       index: jest.fn().mockReturnValue(mockIndex),
@@ -60,6 +69,43 @@ describe("PineconeSeedService", () => {
     await newService.seed();
 
     expect(mockIndex.describeIndexStats).toHaveBeenCalled();
+    expect(mockIndex.upsert).not.toHaveBeenCalled();
+  });
+
+  it("should rewrite outdated reasons and drop the leftovers", async () => {
+    process.env.SKIP_PINECONE_SEED = "0";
+
+    const oldReasons = ["a", "b", "c", "d", "e", "f"];
+    const mockIndex = {
+      describeIndexStats: jest.fn().mockResolvedValue({
+        totalRecordCount: oldReasons.length,
+      }),
+      fetch: jest.fn().mockResolvedValue({ records: recordsFor(oldReasons) }),
+      upsert: jest.fn().mockResolvedValue({}),
+      listPaginated: jest.fn().mockResolvedValue({
+        vectors: oldReasons.map((_, i) => ({ id: `reason-${i + 1}` })),
+      }),
+      deleteMany: jest.fn().mockResolvedValue({}),
+    };
+    const mockPinecone = {
+      index: jest.fn().mockReturnValue(mockIndex),
+      listIndexes: jest.fn().mockResolvedValue({
+        indexes: [{ name: "test-index" }],
+      }),
+      describeIndex: jest.fn().mockResolvedValue({ dimension: 1536 }),
+    };
+    (Pinecone as unknown as jest.Mock).mockImplementation(() => mockPinecone);
+    (OpenAIEmbeddings as unknown as jest.Mock).mockImplementation(() => ({
+      embedQuery: jest.fn().mockResolvedValue(new Array(1536).fill(0.1)),
+    }));
+
+    const newService = new PineconeSeedService();
+    const current: string[] = (newService as any).strongReasons;
+    await newService.seed();
+
+    const upserted = (mockIndex.upsert as jest.Mock).mock.calls[0][0];
+    expect(upserted.map((v: any) => v.metadata.text)).toEqual(current);
+    expect(mockIndex.deleteMany).toHaveBeenCalledWith(["reason-6"]);
   });
 
   it("should create index if it does not exist", async () => {

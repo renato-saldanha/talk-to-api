@@ -4,9 +4,9 @@ import { createChatModel } from "../../../core/llm-config";
 import { isProviderError } from "../../../core/provider-errors";
 
 const PERSONA =
-  "Você é a assistente virtual de uma clínica de emagrecimento, atendendo pelo WhatsApp. " +
-  "Seu papel é fazer uma pré-triagem rápida (nome, data de nascimento e motivo para emagrecer) " +
-  "para oferecer uma avaliação gratuita a quem tem um motivo forte.";
+  "Você é a assistente virtual de uma correspondente de financiamento imobiliário, atendendo pelo WhatsApp. " +
+  "Seu papel é fazer uma pré-triagem rápida (nome, data de nascimento e motivo para comprar o imóvel) " +
+  "para oferecer uma simulação gratuita com um especialista a quem tem um motivo forte para comprar.";
 
 const LANG_RULE = "Responda SEMPRE em português do Brasil.";
 
@@ -45,7 +45,7 @@ export async function generateResponseNode(
   let prompt = "";
 
   if (state.funnelStep === FunnelStep.qualified) {
-    prompt = `${PERSONA} O lead foi qualificado com base no motivo forte para emagrecer.
+    prompt = `${PERSONA} O lead foi qualificado com base no motivo forte para comprar o imóvel.
 
 Histórico da conversa:
 ${conversationHistory}
@@ -53,9 +53,9 @@ ${conversationHistory}
 Dados do lead:
 - Nome: ${state.name}
 - Data de nascimento: ${state.birthDate}
-- Motivo para emagrecer: ${state.weightLossReason}
+- Motivo para comprar o imóvel: ${state.purchaseReason}
 
-Gere uma resposta acolhedora e empática, parabenizando e oferecendo agendar uma avaliação gratuita. Seja profissional e amigável. Máximo 2-3 frases. ${LANG_RULE}`;
+Gere uma resposta acolhedora, reconhecendo o objetivo do lead e oferecendo agendar uma simulação gratuita de financiamento com um especialista. Seja profissional e amigável. Máximo 2-3 frases. ${LANG_RULE}`;
   } else if (state.funnelStep === FunnelStep.rejected) {
     prompt = `${PERSONA} O lead não atende aos critérios de qualificação.
 
@@ -65,9 +65,9 @@ ${conversationHistory}
 Dados do lead:
 - Nome: ${state.name}
 - Data de nascimento: ${state.birthDate}
-- Motivo para emagrecer: ${state.weightLossReason}
+- Motivo para comprar o imóvel: ${state.purchaseReason}
 
-Gere uma resposta educada e respeitosa explicando que não é possível atendê-los no momento. Seja gentil e profissional. Máximo 2-3 frases. ${LANG_RULE}`;
+Gere uma resposta educada e respeitosa explicando que, por enquanto, não vamos agendar a simulação com especialista, e ofereça enviar conteúdos sobre financiamento para quando o plano de compra estiver mais definido. Seja gentil e profissional. Máximo 2-3 frases. ${LANG_RULE}`;
   } else if (state.funnelStep === FunnelStep.collect_name) {
     prompt = collectPrompt(
       state,
@@ -76,12 +76,12 @@ Gere uma resposta educada e respeitosa explicando que não é possível atendê-
   } else if (state.funnelStep === FunnelStep.collect_birth_date) {
     prompt = collectPrompt(
       state,
-      `O nome do lead é ${state.name}. Descobrir a data de nascimento completa (dia, mês e ano).`,
+      `O nome do lead é ${state.name}. Descobrir a data de nascimento completa (dia, mês e ano). Se perguntarem o porquê: a idade define o prazo máximo do financiamento.`,
     );
-  } else if (state.funnelStep === FunnelStep.collect_weight_loss_reason) {
+  } else if (state.funnelStep === FunnelStep.collect_purchase_reason) {
     prompt = collectPrompt(
       state,
-      `O lead se chama ${state.name} e nasceu em ${state.birthDate}. Descobrir o principal motivo para querer emagrecer, com empatia e encorajamento.`,
+      `O lead se chama ${state.name} e nasceu em ${state.birthDate}. Descobrir o principal motivo para querer comprar um imóvel agora, com interesse genuíno.`,
     );
   } else {
     prompt = collectPrompt(

@@ -9,9 +9,9 @@ describe("detectStepNode", () => {
       messages: [],
       name: "John",
       birthDate: "1990-01-01",
-      weightLossReason: "Health",
+      purchaseReason: "Sair do aluguel",
       qualified: true,
-      funnelStep: FunnelStep.collect_weight_loss_reason,
+      funnelStep: FunnelStep.collect_purchase_reason,
     };
 
     const result = detectStepNode(state);
@@ -25,9 +25,9 @@ describe("detectStepNode", () => {
       messages: [],
       name: "John",
       birthDate: "1990-01-01",
-      weightLossReason: "Beauty",
+      purchaseReason: "Curiosidade",
       qualified: false,
-      funnelStep: FunnelStep.collect_weight_loss_reason,
+      funnelStep: FunnelStep.collect_purchase_reason,
     };
 
     const result = detectStepNode(state);
@@ -41,7 +41,7 @@ describe("detectStepNode", () => {
       messages: [],
       name: null,
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
@@ -57,7 +57,7 @@ describe("detectStepNode", () => {
       messages: [],
       name: "John",
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
     };
@@ -67,20 +67,20 @@ describe("detectStepNode", () => {
     expect(result.funnelStep).toBe(FunnelStep.collect_birth_date);
   });
 
-  it("should return collect_weight_loss_reason when name and birthDate exist but reason is missing", () => {
+  it("should return collect_purchase_reason when name and birthDate exist but reason is missing", () => {
     const state: ConversationState = {
       phoneNumber: "5511999999999",
       messages: [],
       name: "John",
       birthDate: "1990-01-01",
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_birth_date,
     };
 
     const result = detectStepNode(state);
 
-    expect(result.funnelStep).toBe(FunnelStep.collect_weight_loss_reason);
+    expect(result.funnelStep).toBe(FunnelStep.collect_purchase_reason);
   });
 
   it("should return current funnelStep when all data is collected but not qualified", () => {
@@ -89,13 +89,13 @@ describe("detectStepNode", () => {
       messages: [],
       name: "John",
       birthDate: "1990-01-01",
-      weightLossReason: "Health",
+      purchaseReason: "Sair do aluguel",
       qualified: null,
-      funnelStep: FunnelStep.collect_weight_loss_reason,
+      funnelStep: FunnelStep.collect_purchase_reason,
     };
 
     const result = detectStepNode(state);
 
-    expect(result.funnelStep).toBe(FunnelStep.collect_weight_loss_reason);
+    expect(result.funnelStep).toBe(FunnelStep.collect_purchase_reason);
   });
 });

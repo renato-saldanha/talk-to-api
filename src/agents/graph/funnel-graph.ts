@@ -26,7 +26,7 @@ export function createFunnelGraph(ragService: RagService) {
         reducer: (x: string | null, y: string | null) => y ?? x,
         default: () => null,
       },
-      weightLossReason: {
+      purchaseReason: {
         reducer: (x: string | null, y: string | null) => y ?? x,
         default: () => null,
       },
@@ -78,8 +78,8 @@ export function createFunnelGraph(ragService: RagService) {
     "validate",
     (state: ConversationState) => {
       if (
-        state.funnelStep === "collect_weight_loss_reason" &&
-        state.weightLossReason
+        state.funnelStep === "collect_purchase_reason" &&
+        state.purchaseReason
       ) {
         return "queryPinecone";
       }

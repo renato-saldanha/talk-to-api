@@ -21,9 +21,9 @@ describe("queryPineconeNode", () => {
       messages: [],
       name: "John",
       birthDate: "1990-01-01",
-      weightLossReason: "Health reasons",
+      purchaseReason: "Quero sair do aluguel",
       qualified: null,
-      funnelStep: FunnelStep.collect_weight_loss_reason,
+      funnelStep: FunnelStep.collect_purchase_reason,
     };
 
     jest.spyOn(ragService, "isQualified").mockResolvedValue(true);
@@ -31,7 +31,9 @@ describe("queryPineconeNode", () => {
     const result = await queryPineconeNode(state, ragService);
 
     expect(result.qualified).toBe(true);
-    expect(ragService.isQualified).toHaveBeenCalledWith("Health reasons");
+    expect(ragService.isQualified).toHaveBeenCalledWith(
+      "Quero sair do aluguel",
+    );
   });
 
   it("should return qualified false when reason is weak", async () => {
@@ -40,9 +42,9 @@ describe("queryPineconeNode", () => {
       messages: [],
       name: "John",
       birthDate: "1990-01-01",
-      weightLossReason: "Beauty reasons",
+      purchaseReason: "Só pesquisando",
       qualified: null,
-      funnelStep: FunnelStep.collect_weight_loss_reason,
+      funnelStep: FunnelStep.collect_purchase_reason,
     };
 
     jest.spyOn(ragService, "isQualified").mockResolvedValue(false);
@@ -52,13 +54,13 @@ describe("queryPineconeNode", () => {
     expect(result.qualified).toBe(false);
   });
 
-  it("should return empty object when not in collect_weight_loss_reason step", async () => {
+  it("should return empty object when not in collect_purchase_reason step", async () => {
     const state: ConversationState = {
       phoneNumber: "5511999999999",
       messages: [],
       name: "John",
       birthDate: null,
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_birth_date,
     };
@@ -69,15 +71,15 @@ describe("queryPineconeNode", () => {
     expect(ragService.isQualified).not.toHaveBeenCalled();
   });
 
-  it("should return empty object when weightLossReason is missing", async () => {
+  it("should return empty object when purchaseReason is missing", async () => {
     const state: ConversationState = {
       phoneNumber: "5511999999999",
       messages: [],
       name: "John",
       birthDate: "1990-01-01",
-      weightLossReason: null,
+      purchaseReason: null,
       qualified: null,
-      funnelStep: FunnelStep.collect_weight_loss_reason,
+      funnelStep: FunnelStep.collect_purchase_reason,
     };
 
     const result = await queryPineconeNode(state, ragService);
@@ -92,9 +94,9 @@ describe("queryPineconeNode", () => {
       messages: [],
       name: "John",
       birthDate: "1990-01-01",
-      weightLossReason: "Health reasons",
+      purchaseReason: "Quero sair do aluguel",
       qualified: null,
-      funnelStep: FunnelStep.collect_weight_loss_reason,
+      funnelStep: FunnelStep.collect_purchase_reason,
     };
 
     jest
@@ -113,9 +115,9 @@ describe("queryPineconeNode", () => {
       messages: [],
       name: "John",
       birthDate: "1990-01-01",
-      weightLossReason: "Health reasons",
+      purchaseReason: "Quero sair do aluguel",
       qualified: null,
-      funnelStep: FunnelStep.collect_weight_loss_reason,
+      funnelStep: FunnelStep.collect_purchase_reason,
     };
     jest
       .spyOn(ragService, "isQualified")

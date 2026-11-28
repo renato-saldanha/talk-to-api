@@ -184,7 +184,7 @@ const STATUS_PT = {
 const STAGE_PT = {
     collect_name: 'Coletando nome',
     collect_birth_date: 'Coletando data de nascimento',
-    collect_weight_loss_reason: 'Coletando motivo',
+    collect_purchase_reason: 'Coletando motivo',
     qualified: 'Qualificada',
     rejected: 'Rejeitada'
 };
@@ -213,7 +213,7 @@ function updateConversationInfo(conversation) {
     const variables = conversation.variables || {};
     conversationName.textContent = variables.name || '-';
     conversationBirthDate.textContent = formatBirthDate(variables.birthDate);
-    conversationReason.textContent = variables.weightLossReason || '-';
+    conversationReason.textContent = variables.purchaseReason || '-';
 }
 
 function resetConversationInfo() {

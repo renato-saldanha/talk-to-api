@@ -20,8 +20,8 @@ export function detectStepNode(
     return { funnelStep: FunnelStep.collect_birth_date };
   }
 
-  if (!state.weightLossReason) {
-    return { funnelStep: FunnelStep.collect_weight_loss_reason };
+  if (!state.purchaseReason) {
+    return { funnelStep: FunnelStep.collect_purchase_reason };
   }
 
   return { funnelStep: state.funnelStep };
