@@ -155,11 +155,11 @@ O resultado é que toda decisão tem um motivo verificável (um score), o funil 
 
 O lead é qualificado quando a similaridade entre o motivo dele e o motivo forte mais próximo chega a `RAG_QUALIFIED_SCORE_THRESHOLD`. Para escolher o valor, montei um gabarito com 18 casos em [threshold-eval-cases.ts](src/scripts/threshold-eval-cases.ts): dez motivos fortes escritos com outras palavras (dois para cada motivo cadastrado) e oito motivos fracos.
 
-| Embedding | Motivos fortes | Motivos fracos | Acertos com 0,6 |
+| Embedding | Motivos fortes | Motivos fracos | Acertos com 0,51 |
 |---|---|---|---|
 | `text-embedding-3-small` (OpenAI) | 0,611 a 0,860 | 0,306 a 0,412 | 18/18 |
 
-O valor inicial era 0,75, que rejeitaria sete das dez paráfrases legítimas. Baixei para 0,6, que fica no intervalo vazio entre os dois grupos. A folga do lado dos fortes é pequena (0,011): o meio do intervalo, 0,51, daria margem parecida para os dois lados.
+O valor inicial era 0,75, que rejeitaria sete das dez paráfrases legítimas. Depois ficou em 0,6, que também acerta os 18 casos, mas a apenas 0,011 do motivo forte com score mais baixo. O padrão agora é 0,51, o meio do intervalo vazio entre os dois grupos, com folga de cerca de 0,1 para cada lado.
 
 O limiar depende do modelo de embedding. Com os embeddings do Gemini a escala muda: quando a demo usava o Gemini, o limiar 0,6 qualificou "Só estou pesquisando preços". Por isso a demo passou a usar os embeddings da OpenAI, medidos acima. Ao trocar de modelo ou de dimensão, meça de novo:
 
@@ -268,7 +268,7 @@ Todas estão em [.env.example](.env.example). Com Docker Compose, só `LLM_API_K
 | `PINECONE_API_KEY` | Chave do Pinecone (`pcsk_...`) |
 | `PINECONE_INDEX_NAME` | Nome do índice. Se não existir, o seed cria |
 | `PINECONE_ENVIRONMENT` | `gcp-starter` (plano gratuito) cria o índice em `aws/us-east-1` |
-| `RAG_QUALIFIED_SCORE_THRESHOLD` | Score mínimo para qualificar. Padrão `0.6` |
+| `RAG_QUALIFIED_SCORE_THRESHOLD` | Score mínimo para qualificar. Padrão `0.51`, calibrado para `text-embedding-3-small` |
 | `SESSION_EXPIRY_MINUTES` | Minutos sem atividade até a sessão expirar. Padrão `15` |
 | `SKIP_PINECONE_SEED` | `1` pula o seed na subida com Docker |
 | `SEED_PINECONE_ON_BUILD` | `1` roda o seed durante o build na Vercel |
@@ -352,8 +352,8 @@ npm run start:dev
 | `collect_name` | O nome | O nome é extraído da mensagem |
 | `collect_age` | A idade, que define o prazo máximo do financiamento | Chega uma idade inteira entre 1 e 119 anos, ou uma data de nascimento |
 | `collect_purchase_reason` | O motivo para comprar agora | O motivo é extraído e comparado aos motivos fortes |
-| `qualified` | Oferece a simulação gratuita | Score ≥ 0,6. A conversa é encerrada |
-| `rejected` | Oferece conteúdo sobre financiamento | Score < 0,6. A conversa é encerrada |
+| `qualified` | Oferece a simulação gratuita | Score ≥ 0,51. A conversa é encerrada |
+| `rejected` | Oferece conteúdo sobre financiamento | Score < 0,51. A conversa é encerrada |
 
 O status da conversa vai de `active` para `qualified`, `rejected` ou `expired`. A expiração é verificada sempre que a conversa é acessada, comparando `lastActivity` com `SESSION_EXPIRY_MINUTES`.
 
