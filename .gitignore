@@ -13,9 +13,9 @@ coverage
 .env.local
 .env.*.local
 
+# MCP config (may contain GitHub PAT)
+.cursor/mcp.json
+
 # Logs and OS
 *.log
 .DS_Store
-
-# Optional: keep PDF out of repo if large
-# /PoC Take Home.pdf
