@@ -301,6 +301,37 @@ describe("generateResponseNode", () => {
     expect(callArgs).toContain("user: Olá");
   });
 
+  it("should give collect steps the history so the bot can react to the user", async () => {
+    const state: ConversationState = {
+      phoneNumber: "5511999999999",
+      messages: [
+        { role: "user", content: "Renato, o que você faz?" },
+        {
+          role: "assistant",
+          content: "Prazer, Renato! Qual é a sua data de nascimento?",
+        },
+        { role: "user", content: "35 anos, não respondeu minha pergunta" },
+      ],
+      name: "Renato",
+      birthDate: null,
+      weightLossReason: null,
+      qualified: null,
+      funnelStep: FunnelStep.collect_birth_date,
+    };
+
+    jest
+      .spyOn(mockLLM, "invoke")
+      .mockResolvedValue({ content: "Response" } as any);
+
+    await generateResponseNode(state);
+
+    const callArgs = (mockLLM.invoke as jest.Mock).mock.calls[0][0];
+    expect(callArgs).toContain("user: Renato, o que você faz?");
+    expect(callArgs).toContain("user: 35 anos, não respondeu minha pergunta");
+    expect(callArgs).toContain("fez uma pergunta");
+    expect(callArgs).toContain("Não repita cumprimentos");
+  });
+
   it("should use default prompt for unknown funnel step", async () => {
     const state: ConversationState = {
       phoneNumber: "5511999999999",
