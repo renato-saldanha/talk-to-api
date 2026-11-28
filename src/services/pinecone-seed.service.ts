@@ -3,6 +3,15 @@ import { Pinecone } from "@pinecone-database/pinecone";
 import { OpenAIEmbeddings } from "@langchain/openai";
 import { createEmbeddings, getEmbeddingDimensions } from "../core/llm-config";
 
+// Exportada para o script de avaliação do limiar medir contra a mesma lista.
+export const STRONG_REASONS = [
+  "Quero sair do aluguel e ter minha casa própria",
+  "Vou me casar e precisamos de um lugar para morar",
+  "Minha família está crescendo e o apartamento ficou pequeno",
+  "O proprietário pediu o imóvel e preciso me mudar em poucos meses",
+  "Fui transferido a trabalho e vou me mudar de cidade",
+];
+
 @Injectable()
 export class PineconeSeedService {
   private readonly logger = new Logger(PineconeSeedService.name);
@@ -11,13 +20,7 @@ export class PineconeSeedService {
   private indexName: string;
   private environment: string;
 
-  private readonly strongReasons = [
-    "Quero sair do aluguel e ter minha casa própria",
-    "Vou me casar e precisamos de um lugar para morar",
-    "Minha família está crescendo e o apartamento ficou pequeno",
-    "O proprietário pediu o imóvel e preciso me mudar em poucos meses",
-    "Fui transferido a trabalho e vou me mudar de cidade",
-  ];
+  private readonly strongReasons = STRONG_REASONS;
 
   constructor() {
     this.indexName = process.env.PINECONE_INDEX_NAME!;
