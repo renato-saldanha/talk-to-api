@@ -132,6 +132,7 @@ Copie `.env.example` para `.env` e configure:
 - `LLM_API_KEY` – Chave da API do modelo: OpenAI ou Gemini, veja abaixo (alias aceito: `OPENAI_API_KEY`)
 - `OPENAI_BASE_URL` – URL base de uma API compatível com a OpenAI (opcional; alias `LLM_BASE_URL`; padrão: OpenAI)
 - `OPENAI_MODEL` – Modelo de chat (padrão: gpt-4o-mini)
+- `OPENAI_TEMPERATURE` – Temperature do chat para todos os nós (vazio: 0.7 na análise e 0.8 na resposta). Modelos de raciocínio, como `gpt-6-luna`, só aceitam `1`
 - `OPENAI_EMBEDDING_MODEL` – Modelo de embeddings (padrão: text-embedding-3-small)
 - `EMBEDDING_DIMENSIONS` – Dimensão dos embeddings e do índice Pinecone (padrão: 1536)
 - `PINECONE_API_KEY` – Chave da API Pinecone

@@ -16,11 +16,20 @@ export function getEmbeddingDimensions(): number {
   return value > 0 ? value : DEFAULT_EMBEDDING_DIMENSIONS;
 }
 
-export function createChatModel(temperature: number): ChatOpenAI {
+// OPENAI_TEMPERATURE, quando definida, vale para todos os nós. Modelos de
+// raciocínio (ex.: gpt-6-luna) só aceitam 1 e respondem 400 a outro valor.
+export function resolveTemperature(fallback: number): number {
+  const raw = process.env.OPENAI_TEMPERATURE?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : fallback;
+}
+
+export function createChatModel(defaultTemperature: number): ChatOpenAI {
   const model = new ChatOpenAI({
     openAIApiKey: getLlmApiKey()!,
     modelName: process.env.OPENAI_MODEL || "gpt-4o-mini",
-    temperature,
+    temperature: resolveTemperature(defaultTemperature),
     maxRetries: 1,
     configuration: baseConfiguration(),
   });
