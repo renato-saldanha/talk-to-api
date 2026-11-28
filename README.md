@@ -10,20 +10,29 @@ API que faz a pré-triagem de leads de financiamento imobiliário em conversas d
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker%20Compose-2496ED?logo=docker&logoColor=white)
 
+### [▶ Abrir a demo](https://talk-to-api-pi.vercel.app)
+
+Não precisa de cadastro. Siga o funil e teste os dois desfechos: um motivo forte como "Quero sair do aluguel e ter minha casa própria" leva a **qualified**, e um motivo fraco como "Só estou pesquisando preços" leva a **rejected**. Também dá para responder com a data de nascimento no lugar da idade, ou perguntar ao agente por que ele precisa saber a sua idade. A demo roda no plano gratuito do Gemini, com limite de mensagens por IP e por dia. Os dados são fictícios: não informe dados pessoais reais.
+
 Uma conversa típica (ilustrativa: as respostas são geradas pelo modelo e mudam a cada execução):
 
 ```
 Lead:    Oi
-Agente:  Olá! Sou a assistente de financiamento imobiliário. Como você se chama?
+Agente:  Olá! Sou a assistente de financiamento imobiliário.
+         Como você se chama?
 Lead:    Maria. Mas o que você faz exatamente?
-Agente:  Prazer, Maria! Faço uma pré-triagem rápida para te conectar a um especialista. Quantos anos você tem?
+Agente:  Prazer, Maria! Faço uma pré-triagem rápida para te
+         conectar a um especialista. Quantos anos você tem?
 Lead:    Nasci em 15/03/1990
-Agente:  Obrigada! Qual o principal motivo para comprar um imóvel agora?
-Lead:    O dono do apartamento pediu de volta e tenho até março pra sair
-Agente:  Entendo, Maria, é uma mudança com prazo. Vamos agendar uma simulação gratuita com um especialista?
+Agente:  Obrigada! Qual o principal motivo para comprar um
+         imóvel agora?
+Lead:    O dono do apartamento pediu de volta e tenho até
+         março pra sair
+Agente:  Entendo, Maria, é uma mudança com prazo. Vamos agendar
+         uma simulação gratuita com um especialista?
 ```
 
-Para testar, rode localmente com Docker ([Como rodar localmente](#como-rodar-localmente)) ou publique uma demonstração gratuita na Vercel usando o Gemini e o Neon ([Deploy na Vercel](#deploy-na-vercel)).
+Para rodar na sua máquina, veja [Como rodar localmente](#como-rodar-localmente). Para publicar a sua própria demonstração, veja [Deploy na Vercel](#deploy-na-vercel).
 
 ---
 
