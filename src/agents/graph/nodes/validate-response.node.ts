@@ -8,12 +8,12 @@ export function validateResponseNode(
 
   if (currentStep === FunnelStep.collect_name) {
     if (state.name && state.name.trim().length > 0) {
-      return { funnelStep: FunnelStep.collect_birth_date };
+      return { funnelStep: FunnelStep.collect_age };
     }
   }
 
-  if (currentStep === FunnelStep.collect_birth_date) {
-    if (state.birthDate && state.birthDate.trim().length > 0) {
+  if (currentStep === FunnelStep.collect_age) {
+    if (state.age !== null && state.age !== undefined) {
       return { funnelStep: FunnelStep.collect_purchase_reason };
     }
   }

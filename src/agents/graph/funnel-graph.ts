@@ -22,8 +22,8 @@ export function createFunnelGraph(ragService: RagService) {
         reducer: (x: string | null, y: string | null) => y ?? x,
         default: () => null,
       },
-      birthDate: {
-        reducer: (x: string | null, y: string | null) => y ?? x,
+      age: {
+        reducer: (x: number | null, y: number | null) => y ?? x,
         default: () => null,
       },
       purchaseReason: {

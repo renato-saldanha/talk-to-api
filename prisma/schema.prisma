@@ -16,6 +16,8 @@ model Conversation {
   createdAt      DateTime   @default(now())
   finishedAt     DateTime?
   name           String?
+  age            Int?
+  /// Legado: o funil pergunta a idade (age). Mantida com as datas já coletadas.
   birthDate      DateTime?
   purchaseReason String?
   qualified      Boolean?
@@ -33,7 +35,7 @@ enum Status {
 
 enum FunnelStep {
   collect_name
-  collect_birth_date
+  collect_age
   collect_purchase_reason
   qualified
   rejected

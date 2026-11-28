@@ -45,9 +45,7 @@ export class ConversationsService {
       messageHistory,
       {
         name: conversation.name,
-        birthDate: conversation.birthDate
-          ? conversation.birthDate.toISOString().split("T")[0]
-          : null,
+        age: conversation.age,
         purchaseReason: conversation.purchaseReason,
         qualified: conversation.qualified,
         funnelStep: conversation.funnelStep,
@@ -56,9 +54,7 @@ export class ConversationsService {
 
     const updateData: any = {
       name: agentState.name,
-      birthDate: agentState.birthDate
-        ? new Date(agentState.birthDate)
-        : undefined,
+      age: agentState.age ?? undefined,
       purchaseReason: agentState.purchaseReason,
       qualified: agentState.qualified,
       funnelStep: agentState.funnelStep,
@@ -94,9 +90,7 @@ export class ConversationsService {
         funnelStep: updatedConversation.funnelStep,
         variables: {
           name: updatedConversation.name || undefined,
-          birthDate: updatedConversation.birthDate
-            ? updatedConversation.birthDate.toISOString().split("T")[0]
-            : undefined,
+          age: updatedConversation.age ?? undefined,
           purchaseReason: updatedConversation.purchaseReason || undefined,
         },
       },

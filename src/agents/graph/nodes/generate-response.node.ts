@@ -5,7 +5,7 @@ import { isProviderError } from "../../../core/provider-errors";
 
 const PERSONA =
   "Você é a assistente virtual de uma correspondente de financiamento imobiliário, atendendo pelo WhatsApp. " +
-  "Seu papel é fazer uma pré-triagem rápida (nome, data de nascimento e motivo para comprar o imóvel) " +
+  "Seu papel é fazer uma pré-triagem rápida (nome, idade e motivo para comprar o imóvel) " +
   "para oferecer uma simulação gratuita com um especialista a quem tem um motivo forte para comprar.";
 
 const LANG_RULE = "Responda SEMPRE em português do Brasil.";
@@ -15,7 +15,7 @@ const LANG_RULE = "Responda SEMPRE em português do Brasil.";
 const CONVERSATION_RULES = `Regras:
 - Leia a última mensagem do usuário e reaja a ela antes de pedir o dado.
 - Se o usuário fez uma pergunta (ex.: "o que você faz?"), responda em uma frase curta e só depois peça o dado.
-- Se ele respondeu algo incompleto ou em formato diferente (ex.: deu a idade em vez da data), agradeça e explique o que ainda falta.
+- Se ele respondeu algo incompleto ou vago (ex.: "trinta e poucos" em vez da idade), agradeça e explique o que ainda falta.
 - Não repita cumprimentos nem frases que você já disse no histórico (ex.: não diga "Prazer" de novo).
 - Seja natural e breve: no máximo 2-3 frases. ${LANG_RULE}`;
 
@@ -52,7 +52,7 @@ ${conversationHistory}
 
 Dados do lead:
 - Nome: ${state.name}
-- Data de nascimento: ${state.birthDate}
+- Idade: ${state.age} anos
 - Motivo para comprar o imóvel: ${state.purchaseReason}
 
 Gere uma resposta acolhedora, reconhecendo o objetivo do lead e oferecendo agendar uma simulação gratuita de financiamento com um especialista. Seja profissional e amigável. Máximo 2-3 frases. ${LANG_RULE}`;
@@ -64,7 +64,7 @@ ${conversationHistory}
 
 Dados do lead:
 - Nome: ${state.name}
-- Data de nascimento: ${state.birthDate}
+- Idade: ${state.age} anos
 - Motivo para comprar o imóvel: ${state.purchaseReason}
 
 Gere uma resposta educada e respeitosa explicando que, por enquanto, não vamos agendar a simulação com especialista, e ofereça enviar conteúdos sobre financiamento para quando o plano de compra estiver mais definido. Seja gentil e profissional. Máximo 2-3 frases. ${LANG_RULE}`;
@@ -73,15 +73,15 @@ Gere uma resposta educada e respeitosa explicando que, por enquanto, não vamos 
       state,
       "dar as boas-vindas ao novo lead e descobrir o nome dele.",
     );
-  } else if (state.funnelStep === FunnelStep.collect_birth_date) {
+  } else if (state.funnelStep === FunnelStep.collect_age) {
     prompt = collectPrompt(
       state,
-      `O nome do lead é ${state.name}. Descobrir a data de nascimento completa (dia, mês e ano). Se perguntarem o porquê: a idade define o prazo máximo do financiamento.`,
+      `O nome do lead é ${state.name}. Descobrir a idade do lead, em anos. Se perguntarem o porquê: a idade define o prazo máximo do financiamento.`,
     );
   } else if (state.funnelStep === FunnelStep.collect_purchase_reason) {
     prompt = collectPrompt(
       state,
-      `O lead se chama ${state.name} e nasceu em ${state.birthDate}. Descobrir o principal motivo para querer comprar um imóvel agora, com interesse genuíno.`,
+      `O lead se chama ${state.name} e tem ${state.age} anos. Descobrir o principal motivo para querer comprar um imóvel agora, com interesse genuíno.`,
     );
   } else {
     prompt = collectPrompt(

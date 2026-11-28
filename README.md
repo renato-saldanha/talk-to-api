@@ -4,7 +4,7 @@ API NestJS que processa mensagens WhatsApp usando LangGraph, extrai variáveis d
 
 ## Sobre o projeto
 
-Projeto de portfólio que simula o atendimento automatizado de uma correspondente de financiamento imobiliário via WhatsApp. Um agente conversacional conduz o lead por um funil de qualificação (nome → data de nascimento → motivo para comprar o imóvel) e decide, com base em busca semântica, se o lead está qualificado para uma simulação gratuita com um especialista.
+Projeto de portfólio que simula o atendimento automatizado de uma correspondente de financiamento imobiliário via WhatsApp. Um agente conversacional conduz o lead por um funil de qualificação (nome → idade → motivo para comprar o imóvel) e decide, com base em busca semântica, se o lead está qualificado para uma simulação gratuita com um especialista.
 
 O projeto demonstra:
 
@@ -76,11 +76,11 @@ Processa uma mensagem do usuário e retorna a resposta do agente.
 ```json
 {
   "type": "text",
-  "content": "Prazer, Maria! Qual é a sua data de nascimento?",
+  "content": "Prazer, Maria! Quantos anos você tem?",
   "conversation": {
     "phoneNumber": "5511999999999",
     "status": "active",
-    "funnelStep": "collect_birth_date",
+    "funnelStep": "collect_age",
     "variables": {
       "name": "Maria"
     }
@@ -98,10 +98,10 @@ Retorna o status atual da conversa.
 {
   "phoneNumber": "5511999999999",
   "status": "active",
-  "funnelStep": "collect_birth_date",
+  "funnelStep": "collect_age",
   "variables": {
     "name": "Maria",
-    "birthDate": "1990-03-15",
+    "age": 35,
     "purchaseReason": "Quero sair do aluguel"
   }
 }
@@ -187,8 +187,8 @@ Roteiro de teste da conversa completa (troque `URL` pela URL do deploy):
 URL=https://<seu-projeto>.vercel.app; P=5511900000042
 msg() { curl -s -X POST "$URL/conversations/$P/messages" -H 'content-type: application/json' -d "{\"content\":\"$1\"}"; echo; }
 msg "Oi"                                                     # pede o nome
-msg "Meu nome é Maria Silva"                                 # pede a data de nascimento
-msg "15/03/1990"                                             # pede o motivo
+msg "Meu nome é Maria Silva"                                 # pede a idade
+msg "Tenho 35 anos"                                          # pede o motivo
 msg "Quero sair do aluguel e ter minha casa própria"         # motivo forte: qualified
 curl -s "$URL/conversations/$P/status"; echo
 ```
@@ -252,9 +252,9 @@ A conversa segue em português:
 
 1. **collect_name** – Coleta o nome do usuário  
    - Ex.: Cliente: "Oi" → IA: "Olá! Sou a assistente de financiamento imobiliário. Como você se chama?"  
-   - Cliente: "Maria" → IA: "Prazer, Maria! Qual é a sua data de nascimento completa?"
-2. **collect_birth_date** – Coleta a data de nascimento (a idade define o prazo máximo do financiamento)  
-   - Ex.: Cliente: "15/03/1990" → IA: "Obrigada! Qual o principal motivo para comprar um imóvel agora?"
+   - Cliente: "Maria" → IA: "Prazer, Maria! Quantos anos você tem?"
+2. **collect_age** – Coleta a idade, que define o prazo máximo do financiamento (se o lead responder com a data de nascimento, a idade é calculada)  
+   - Ex.: Cliente: "Tenho 35 anos" → IA: "Obrigada! Qual o principal motivo para comprar um imóvel agora?"
 3. **collect_purchase_reason** – Coleta o motivo para comprar o imóvel  
    - Motivo forte (alta similaridade no RAG) → **qualified**  
    - Motivo fraco (baixa similaridade) → **rejected**
@@ -338,7 +338,7 @@ Uma interface web simples está disponível para testar a API:
 2. Configure o número de telefone (padrão: 5511999999999) e a URL da API (padrão: http://localhost:8000).
 3. Clique em **Verificar Status** para ver o status atual da conversa (ou "-" se ainda não houver conversa).
 4. Digite uma mensagem no campo de texto e clique em **Enviar** (ou pressione Enter).
-5. Siga o fluxo do funil: a IA pede nome → data de nascimento → motivo para comprar o imóvel. Motivos fortes (ex.: "Quero sair do aluguel e ter minha casa própria") levam a **qualified**; motivos fracos (ex.: "Só estou pesquisando preços") levam a **rejected**.
+5. Siga o fluxo do funil: a IA pede nome → idade → motivo para comprar o imóvel. Motivos fortes (ex.: "Quero sair do aluguel e ter minha casa própria") levam a **qualified**; motivos fracos (ex.: "Só estou pesquisando preços") levam a **rejected**.
 
 Para mais detalhes e opções de servidor local, consulte [frontend/README.md](frontend/README.md).
 

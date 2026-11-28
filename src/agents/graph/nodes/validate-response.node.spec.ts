@@ -3,12 +3,12 @@ import { ConversationState } from "../../state/conversation-state";
 import { FunnelStep } from "@prisma/client";
 
 describe("validateResponseNode", () => {
-  it("should advance to collect_birth_date when name is provided", () => {
+  it("should advance to collect_age when name is provided", () => {
     const state: ConversationState = {
       phoneNumber: "5511999999999",
       messages: [],
       name: "John",
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
@@ -16,18 +16,18 @@ describe("validateResponseNode", () => {
 
     const result = validateResponseNode(state);
 
-    expect(result.funnelStep).toBe(FunnelStep.collect_birth_date);
+    expect(result.funnelStep).toBe(FunnelStep.collect_age);
   });
 
-  it("should advance to collect_purchase_reason when birthDate is provided", () => {
+  it("should advance to collect_purchase_reason when age is provided", () => {
     const state: ConversationState = {
       phoneNumber: "5511999999999",
       messages: [],
       name: "John",
-      birthDate: "1990-01-01",
+      age: 35,
       purchaseReason: null,
       qualified: null,
-      funnelStep: FunnelStep.collect_birth_date,
+      funnelStep: FunnelStep.collect_age,
     };
 
     const result = validateResponseNode(state);
@@ -40,7 +40,7 @@ describe("validateResponseNode", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: null,
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
@@ -51,15 +51,15 @@ describe("validateResponseNode", () => {
     expect(result.funnelStep).toBeUndefined();
   });
 
-  it("should not advance when birthDate is missing", () => {
+  it("should not advance when age is missing", () => {
     const state: ConversationState = {
       phoneNumber: "5511999999999",
       messages: [],
       name: "John",
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
-      funnelStep: FunnelStep.collect_birth_date,
+      funnelStep: FunnelStep.collect_age,
     };
 
     const result = validateResponseNode(state);
@@ -72,26 +72,10 @@ describe("validateResponseNode", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: "   ",
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
-    };
-
-    const result = validateResponseNode(state);
-
-    expect(result.funnelStep).toBeUndefined();
-  });
-
-  it("should not advance when birthDate is empty string", () => {
-    const state: ConversationState = {
-      phoneNumber: "5511999999999",
-      messages: [],
-      name: "John",
-      birthDate: "   ",
-      purchaseReason: null,
-      qualified: null,
-      funnelStep: FunnelStep.collect_birth_date,
     };
 
     const result = validateResponseNode(state);
@@ -104,7 +88,7 @@ describe("validateResponseNode", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: "John",
-      birthDate: "1990-01-01",
+      age: 35,
       purchaseReason: "   ",
       qualified: null,
       funnelStep: FunnelStep.collect_purchase_reason,
@@ -120,7 +104,7 @@ describe("validateResponseNode", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: "John",
-      birthDate: "1990-01-01",
+      age: 35,
       purchaseReason: "Sair do aluguel",
       qualified: true,
       funnelStep: FunnelStep.qualified,

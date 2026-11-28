@@ -17,7 +17,7 @@ export class LangGraphAgentService {
     messages: Array<{ role: string; content: string }>,
     currentState: {
       name?: string | null;
-      birthDate?: string | null;
+      age?: number | null;
       purchaseReason?: string | null;
       qualified?: boolean | null;
       funnelStep: FunnelStep;
@@ -27,7 +27,7 @@ export class LangGraphAgentService {
       phoneNumber,
       messages,
       name: currentState.name || null,
-      birthDate: currentState.birthDate || null,
+      age: currentState.age ?? null,
       purchaseReason: currentState.purchaseReason || null,
       qualified: currentState.qualified || null,
       funnelStep: currentState.funnelStep,
@@ -39,7 +39,7 @@ export class LangGraphAgentService {
       phoneNumber: result.phoneNumber || phoneNumber,
       messages: result.messages || messages,
       name: result.name ?? currentState.name ?? null,
-      birthDate: result.birthDate ?? currentState.birthDate ?? null,
+      age: result.age ?? currentState.age ?? null,
       purchaseReason:
         result.purchaseReason ?? currentState.purchaseReason ?? null,
       qualified: result.qualified ?? currentState.qualified ?? null,

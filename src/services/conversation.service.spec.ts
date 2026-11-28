@@ -18,6 +18,7 @@ describe("ConversationService", () => {
     createdAt: new Date(),
     finishedAt: null,
     name: null,
+    age: null,
     birthDate: null,
     purchaseReason: null,
     qualified: null,
@@ -108,7 +109,7 @@ describe("ConversationService", () => {
   it("should update conversation", async () => {
     const updateData = {
       name: "John",
-      funnelStep: FunnelStep.collect_birth_date,
+      funnelStep: FunnelStep.collect_age,
     };
     const updated = { ...mockConversation, ...updateData };
 
@@ -127,7 +128,8 @@ describe("ConversationService", () => {
     const conversationWithData = {
       ...mockConversation,
       name: "John",
-      birthDate: new Date("1990-01-01"),
+      age: 35,
+      birthDate: null,
       purchaseReason: "Quero sair do aluguel",
     };
 
@@ -143,7 +145,7 @@ describe("ConversationService", () => {
       funnelStep: FunnelStep.collect_name,
       variables: {
         name: "John",
-        birthDate: "1990-01-01",
+        age: 35,
         purchaseReason: "Quero sair do aluguel",
       },
     });

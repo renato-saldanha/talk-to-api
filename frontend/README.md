@@ -8,7 +8,7 @@ Interface web simples para testar a API de conversas WhatsApp.
 - Campo para configurar URL da API
 - Área de chat que simula conversas WhatsApp
 - Exibição do status da conversa (active, qualified, rejected, expired)
-- Exibição das informações coletadas (nome, data de nascimento, motivo)
+- Exibição das informações coletadas (nome, idade, motivo)
 - Indicadores visuais coloridos para diferentes status
 - Atualização automática do status após cada mensagem
 
@@ -64,8 +64,8 @@ php -S localhost:3000
 1. Envie uma mensagem inicial (ex: "Olá")
 2. O sistema pedirá seu nome
 3. Envie seu nome
-4. O sistema pedirá sua data de nascimento
-5. Envie sua data de nascimento (formato: YYYY-MM-DD ou DD/MM/YYYY)
+4. O sistema pedirá sua idade
+5. Envie sua idade (ex.: "35" ou "tenho 35 anos"; uma data de nascimento também funciona)
 6. O sistema pedirá o motivo para comprar o imóvel
 7. Envie um motivo:
    - **Motivo forte** (ex: "Quero sair do aluguel e ter minha casa própria") → Qualified

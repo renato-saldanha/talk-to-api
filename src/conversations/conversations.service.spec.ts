@@ -18,6 +18,7 @@ describe("ConversationsService", () => {
     createdAt: new Date(),
     finishedAt: null,
     name: null,
+    age: null,
     birthDate: null,
     purchaseReason: null,
     qualified: null,
@@ -60,10 +61,10 @@ describe("ConversationsService", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: "John",
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
-      funnelStep: FunnelStep.collect_birth_date,
+      funnelStep: FunnelStep.collect_age,
       response: "What is your birth date?",
     };
 
@@ -86,7 +87,7 @@ describe("ConversationsService", () => {
     jest.spyOn(conversationService, "updateConversation").mockResolvedValue({
       ...mockConversation,
       name: "John",
-      funnelStep: FunnelStep.collect_birth_date,
+      funnelStep: FunnelStep.collect_age,
     });
 
     const result = await service.processMessage("5511999999999", "Hello");
@@ -147,7 +148,7 @@ describe("ConversationsService", () => {
       funnelStep: FunnelStep.collect_name,
       variables: {
         name: undefined,
-        birthDate: undefined,
+        age: undefined,
         purchaseReason: undefined,
       },
     };
@@ -166,10 +167,10 @@ describe("ConversationsService", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: "John",
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
-      funnelStep: FunnelStep.collect_birth_date,
+      funnelStep: FunnelStep.collect_age,
       response: "Response",
     };
 
@@ -204,10 +205,10 @@ describe("ConversationsService", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: "John",
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
-      funnelStep: FunnelStep.collect_birth_date,
+      funnelStep: FunnelStep.collect_age,
       response: "Response",
     };
 
@@ -243,7 +244,7 @@ describe("ConversationsService", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: "John",
-      birthDate: "1990-01-01",
+      age: 35,
       purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_purchase_reason,
@@ -253,7 +254,8 @@ describe("ConversationsService", () => {
     const updatedConversation = {
       ...mockConversation,
       name: "John",
-      birthDate: new Date("1990-01-01"),
+      age: 35,
+      birthDate: null,
       funnelStep: FunnelStep.collect_purchase_reason,
     };
 
@@ -304,7 +306,7 @@ describe("ConversationsService", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: "John",
-      birthDate: "1990-01-01",
+      age: 35,
       purchaseReason: "Sair do aluguel",
       qualified: true,
       funnelStep: FunnelStep.qualified,
@@ -350,7 +352,7 @@ describe("ConversationsService", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: "John",
-      birthDate: "1990-01-01",
+      age: 35,
       purchaseReason: "Curiosidade",
       qualified: false,
       funnelStep: FunnelStep.rejected,

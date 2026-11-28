@@ -33,7 +33,7 @@ describe("generateResponseNode", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: null,
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
@@ -52,7 +52,7 @@ describe("generateResponseNode", () => {
     expect(callArgs).toContain("boas-vindas");
   });
 
-  it("should generate response for collect_birth_date step", async () => {
+  it("should generate response for collect_age step", async () => {
     const state: ConversationState = {
       phoneNumber: "5511999999999",
       messages: [
@@ -60,22 +60,20 @@ describe("generateResponseNode", () => {
         { role: "user", content: "Maria" },
       ],
       name: "Maria",
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
-      funnelStep: FunnelStep.collect_birth_date,
+      funnelStep: FunnelStep.collect_age,
     };
 
-    const mockResponse = "Prazer, Maria! Qual é a sua data de nascimento?";
+    const mockResponse = "Prazer, Maria! Quantos anos você tem?";
     jest
       .spyOn(mockLLM, "invoke")
       .mockResolvedValue({ content: mockResponse } as any);
 
     const result = await generateResponseNode(state);
 
-    expect(result.response).toBe(
-      "Prazer, Maria! Qual é a sua data de nascimento?",
-    );
+    expect(result.response).toBe("Prazer, Maria! Quantos anos você tem?");
     const callArgs = (mockLLM.invoke as jest.Mock).mock.calls[0][0];
     expect(callArgs).toContain("O nome do lead é");
     expect(callArgs).toContain("Maria");
@@ -85,11 +83,11 @@ describe("generateResponseNode", () => {
     const state: ConversationState = {
       phoneNumber: "5511999999999",
       messages: [
-        { role: "assistant", content: "Qual é a sua data de nascimento?" },
-        { role: "user", content: "1990-03-15" },
+        { role: "assistant", content: "Quantos anos você tem?" },
+        { role: "user", content: "35" },
       ],
       name: "Maria",
-      birthDate: "1990-03-15",
+      age: 35,
       purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_purchase_reason,
@@ -108,7 +106,7 @@ describe("generateResponseNode", () => {
     );
     const callArgs = (mockLLM.invoke as jest.Mock).mock.calls[0][0];
     expect(callArgs).toContain("Maria");
-    expect(callArgs).toContain("1990-03-15");
+    expect(callArgs).toContain("tem 35 anos");
   });
 
   it("should generate response for qualified step", async () => {
@@ -116,7 +114,7 @@ describe("generateResponseNode", () => {
       phoneNumber: "5511999999999",
       messages: [{ role: "user", content: "Quero sair do aluguel" }],
       name: "Maria",
-      birthDate: "1990-03-15",
+      age: 35,
       purchaseReason: "Quero sair do aluguel e ter minha casa própria",
       qualified: true,
       funnelStep: FunnelStep.qualified,
@@ -151,7 +149,7 @@ describe("generateResponseNode", () => {
         },
       ],
       name: "Maria",
-      birthDate: "1990-03-15",
+      age: 35,
       purchaseReason: "Só estou pesquisando preços por curiosidade",
       qualified: false,
       funnelStep: FunnelStep.rejected,
@@ -177,7 +175,7 @@ describe("generateResponseNode", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: null,
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
@@ -198,7 +196,7 @@ describe("generateResponseNode", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: null,
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
@@ -217,7 +215,7 @@ describe("generateResponseNode", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: null,
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
@@ -236,7 +234,7 @@ describe("generateResponseNode", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: null,
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
@@ -262,7 +260,7 @@ describe("generateResponseNode", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: null,
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
@@ -286,7 +284,7 @@ describe("generateResponseNode", () => {
         { role: "user", content: "Olá" },
       ],
       name: "Maria",
-      birthDate: "1990-03-15",
+      age: 35,
       purchaseReason: "Sair do aluguel",
       qualified: true,
       funnelStep: FunnelStep.qualified,
@@ -311,15 +309,15 @@ describe("generateResponseNode", () => {
         { role: "user", content: "Renato, o que você faz?" },
         {
           role: "assistant",
-          content: "Prazer, Renato! Qual é a sua data de nascimento?",
+          content: "Prazer, Renato! Quantos anos você tem?",
         },
         { role: "user", content: "35 anos, não respondeu minha pergunta" },
       ],
       name: "Renato",
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
-      funnelStep: FunnelStep.collect_birth_date,
+      funnelStep: FunnelStep.collect_age,
     };
 
     jest
@@ -340,7 +338,7 @@ describe("generateResponseNode", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: null,
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
       funnelStep: "unknown" as FunnelStep,
@@ -363,7 +361,7 @@ describe("generateResponseNode", () => {
       phoneNumber: "5511999999999",
       messages: [],
       name: null,
-      birthDate: null,
+      age: null,
       purchaseReason: null,
       qualified: null,
       funnelStep: FunnelStep.collect_name,
