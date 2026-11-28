@@ -28,6 +28,26 @@ describe("provider-errors", () => {
     ).toBe(503);
   });
 
+  it.each([
+    "400 Please pass a valid API key",
+    "400 API key not valid. Please pass a valid API key.",
+  ])("maps the Gemini invalid key error (400) to 503: %s", (message) => {
+    const mapped = mapProviderError(
+      Object.assign(new Error(message), { status: 400 }),
+    );
+    expect(mapped?.getStatus()).toBe(503);
+  });
+
+  it("does not treat other 400 errors as key problems", () => {
+    expect(
+      mapProviderError(
+        Object.assign(new Error("400 Unsupported value: temperature"), {
+          status: 400,
+        }),
+      ),
+    ).toBeNull();
+  });
+
   it("passes through HttpException and ignores other errors", () => {
     const http = new HttpException("x", 418);
     expect(mapProviderError(http)).toBe(http);

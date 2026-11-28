@@ -10,11 +10,15 @@ function statusOf(error: any): number | undefined {
   return typeof status === "number" ? status : undefined;
 }
 
+// Também cobre a chave inválida do Gemini, que responde 400 (não 401) com
+// "Please pass a valid API key" ou "API key not valid".
 function isMissingKeyMessage(error: any): boolean {
   const message = String(error?.message || "");
   return (
     /api ?key/i.test(message) &&
-    /not found|missing|required|must contain/i.test(message)
+    /not found|missing|required|must contain|valid api key|not valid/i.test(
+      message,
+    )
   );
 }
 
