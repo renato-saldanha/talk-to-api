@@ -24,7 +24,17 @@ function formatHistory(state: ConversationState): string {
   return state.messages.map((m) => `${m.role}: ${m.content}`).join("\n");
 }
 
+// A idade vem do nó de extração, que recebe a data de hoje. Sem esta regra, um
+// modelo com outra noção da data atual recalculava a idade a partir da data de
+// nascimento no histórico e citava um valor diferente do salvo (visto com o Gemini).
+export function ageRule(state: ConversationState): string {
+  if (state.age === null || state.age === undefined) return "";
+  const today = new Date().toISOString().slice(0, 10);
+  return `A idade do lead (${state.age} anos) já foi calculada pelo sistema; hoje é ${today}. Se mencionar a idade, use exatamente ${state.age} anos e não recalcule a partir de datas do histórico.`;
+}
+
 function collectPrompt(state: ConversationState, task: string): string {
+  const rule = ageRule(state);
   return `${PERSONA}
 
 Histórico da conversa (a última linha é a mensagem que você vai responder):
@@ -32,7 +42,7 @@ ${formatHistory(state)}
 
 Sua tarefa agora: ${task}
 
-${CONVERSATION_RULES}`;
+${CONVERSATION_RULES}${rule ? `\n- ${rule}` : ""}`;
 }
 
 export async function generateResponseNode(
@@ -55,6 +65,8 @@ Dados do lead:
 - Idade: ${state.age} anos
 - Motivo para comprar o imóvel: ${state.purchaseReason}
 
+${ageRule(state)}
+
 Gere uma resposta acolhedora, reconhecendo o objetivo do lead e oferecendo agendar uma simulação gratuita de financiamento com um especialista. Seja profissional e amigável. Máximo 2-3 frases. ${LANG_RULE}`;
   } else if (state.funnelStep === FunnelStep.rejected) {
     prompt = `${PERSONA} O lead não atende aos critérios de qualificação.
@@ -66,6 +78,8 @@ Dados do lead:
 - Nome: ${state.name}
 - Idade: ${state.age} anos
 - Motivo para comprar o imóvel: ${state.purchaseReason}
+
+${ageRule(state)}
 
 Gere uma resposta educada e respeitosa explicando que, por enquanto, não vamos agendar a simulação com especialista, e ofereça enviar conteúdos sobre financiamento para quando o plano de compra estiver mais definido. Seja gentil e profissional. Máximo 2-3 frases. ${LANG_RULE}`;
   } else if (state.funnelStep === FunnelStep.collect_name) {
