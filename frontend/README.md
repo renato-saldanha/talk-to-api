@@ -69,7 +69,7 @@ php -S localhost:3000
 6. O sistema pedirá o motivo para comprar o imóvel
 7. Envie um motivo:
    - **Motivo forte** (ex: "Quero sair do aluguel e ter minha casa própria") → Qualified
-   - **Motivo vago** (ex: "Só estou pesquisando preços") → o agente pergunta se existe um motivo concreto; sem um (ex: "Não tenho motivo específico, é só curiosidade mesmo") → Rejected
+   - **Motivo fraco** (ex: "Só estou pesquisando preços") → Rejected
 
 ## Notas
 
