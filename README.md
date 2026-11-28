@@ -2,6 +2,18 @@
 
 API NestJS que processa mensagens WhatsApp usando LangGraph, extrai variáveis do funil de qualificação, qualifica leads via RAG (Pinecone) e gerencia expiração de sessão.
 
+## Sobre o projeto
+
+Projeto de portfólio que simula o atendimento automatizado de uma clínica de emagrecimento via WhatsApp. Um agente conversacional conduz o lead por um funil de qualificação (nome → data de nascimento → motivo para emagrecer) e decide, com base em busca semântica, se o lead está qualificado para agendar uma avaliação.
+
+O projeto demonstra:
+
+- Orquestração de agentes com **LangGraph** (grafo de estados com nós especializados)
+- **RAG** com Pinecone e embeddings da OpenAI para classificação por similaridade semântica
+- API REST em **NestJS** com Prisma/PostgreSQL e gerenciamento de sessão com expiração
+- Ambiente 100% containerizado (**Docker Compose**) com setup automático
+- Testes unitários, de integração e e2e com cobertura mínima de 85% e pipeline de **CI/CD** no GitHub Actions
+
 ## Início rápido
 
 1. Clone o repositório
@@ -235,7 +247,7 @@ npx prisma migrate deploy
 
 ## Fluxo do funil
 
-Conforme o PoC Take Home, a conversa segue em português:
+A conversa segue em português:
 
 1. **collect_name** – Coleta o nome do usuário  
    - Ex.: Cliente: "Oi" → IA: "Olá! Bem-vindo à clínica. Qual é o seu nome?"  
@@ -265,7 +277,7 @@ O sistema usa RAG (Retrieval Augmented Generation) com Pinecone para qualificar 
 - Se a similaridade for ≥ 0,75, o lead é qualificado
 - Caso contrário, o lead é rejeitado
 
-**Motivos fortes pré-cadastrados (conforme PoC):**
+**Motivos fortes pré-cadastrados:**
 
 - "Preciso fazer cirurgia e o médico exigiu perder peso"
 - "Minha saúde está em risco, pressão alta e diabetes"
