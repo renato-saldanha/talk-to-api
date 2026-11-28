@@ -152,7 +152,7 @@ O lead é qualificado quando a similaridade entre o motivo dele e o motivo forte
 
 O valor inicial era 0,75, que rejeitaria sete das dez paráfrases legítimas. Baixei para 0,6, que fica no intervalo vazio entre os dois grupos. A folga do lado dos fortes é pequena (0,011): o meio do intervalo, 0,51, daria margem parecida para os dois lados.
 
-O limiar depende do modelo de embedding. Com os embeddings do Gemini a escala muda: na demo, com o limiar 0,6, "Só estou pesquisando preços" foi qualificado. Ao trocar de modelo ou de dimensão, meça de novo:
+O limiar depende do modelo de embedding. Com os embeddings do Gemini a escala muda: quando a demo usava o Gemini, o limiar 0,6 qualificou "Só estou pesquisando preços". Por isso a demo passou a usar os embeddings da OpenAI, medidos acima. Ao trocar de modelo ou de dimensão, meça de novo:
 
 ```bash
 npm run eval:threshold                              # usa o .env
