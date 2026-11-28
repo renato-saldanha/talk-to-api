@@ -1,4 +1,7 @@
-import { queryPineconeNode } from "./query-pinecone.node";
+import {
+  queryPineconeNode,
+  RAG_UNAVAILABLE_MESSAGE,
+} from "./query-pinecone.node";
 import { ConversationState } from "../../state/conversation-state";
 import { RagService } from "../../../services/rag.service";
 import { FunnelStep } from "@prisma/client";
@@ -83,7 +86,7 @@ describe("queryPineconeNode", () => {
     expect(ragService.isQualified).not.toHaveBeenCalled();
   });
 
-  it("should return qualified false on error", async () => {
+  it("should leave qualified open and warn the user on error", async () => {
     const state: ConversationState = {
       phoneNumber: "5511999999999",
       messages: [],
@@ -100,7 +103,8 @@ describe("queryPineconeNode", () => {
 
     const result = await queryPineconeNode(state, ragService);
 
-    expect(result.qualified).toBe(false);
+    expect(result.qualified).toBeNull();
+    expect(result.response).toBe(RAG_UNAVAILABLE_MESSAGE);
   });
 
   it("should rethrow provider quota errors", async () => {
