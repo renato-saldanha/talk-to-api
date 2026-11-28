@@ -1,9 +1,16 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { INestApplication, ValidationPipe } from "@nestjs/common";
+import {
+  ConflictException,
+  INestApplication,
+  ValidationPipe,
+} from "@nestjs/common";
 import * as request from "supertest";
 import { AppModule } from "../src/app.module";
 import { HealthService } from "../src/health/health.service";
-import { ConversationsService } from "../src/conversations/conversations.service";
+import {
+  ConversationsService,
+  MSG_CONVERSATION_FINISHED,
+} from "../src/conversations/conversations.service";
 import { PrismaService } from "../src/core/prisma/prisma.service";
 
 describe("App (e2e)", () => {
@@ -131,6 +138,21 @@ describe("App (e2e)", () => {
           expect(res.body.conversation).toHaveProperty("status");
           expect(res.body.conversation).toHaveProperty("funnelStep");
           expect(res.body.conversation).toHaveProperty("variables");
+        });
+    });
+
+    it("returns 409 with the message when the conversation is finished", () => {
+      const conversations = app.get(ConversationsService) as any;
+      conversations.processMessage.mockRejectedValueOnce(
+        new ConflictException(MSG_CONVERSATION_FINISHED),
+      );
+
+      return request(app.getHttpServer())
+        .post("/conversations/5511999999999/messages")
+        .send({ content: "Oi de novo" })
+        .expect(409)
+        .expect((res) => {
+          expect(res.body).toHaveProperty("message", MSG_CONVERSATION_FINISHED);
         });
     });
   });
