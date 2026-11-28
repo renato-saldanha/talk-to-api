@@ -1,6 +1,6 @@
-# API WhatsApp com LangGraph e RAG
+# Agente de WhatsApp para Qualificação de Leads
 
-API NestJS que processa mensagens WhatsApp usando LangGraph, extrai variáveis do funil de qualificação, qualifica leads via RAG (Pinecone) e gerencia expiração de sessão.
+API que faz a pré-triagem de leads de financiamento imobiliário em conversas de WhatsApp. Um agente em LangGraph conversa em linguagem natural, coleta nome, idade e motivo da compra, e decide por busca semântica (RAG com Pinecone) se o lead segue para uma simulação gratuita com um especialista.
 
 [![CI](https://github.com/renato-saldanha/talk-to-api/actions/workflows/ci.yml/badge.svg)](https://github.com/renato-saldanha/talk-to-api/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-20-5FA04E?logo=nodedotjs&logoColor=white)
@@ -10,78 +10,181 @@ API NestJS que processa mensagens WhatsApp usando LangGraph, extrai variáveis d
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker%20Compose-2496ED?logo=docker&logoColor=white)
 
+Uma conversa típica (ilustrativa: as respostas são geradas pelo modelo e mudam a cada execução):
+
+```
+Lead:    Oi
+Agente:  Olá! Sou a assistente de financiamento imobiliário. Como você se chama?
+Lead:    Maria. Mas o que você faz exatamente?
+Agente:  Prazer, Maria! Faço uma pré-triagem rápida para te conectar a um especialista. Quantos anos você tem?
+Lead:    Nasci em 15/03/1990
+Agente:  Obrigada! Qual o principal motivo para comprar um imóvel agora?
+Lead:    O dono do apartamento pediu de volta e tenho até março pra sair
+Agente:  Entendo, Maria, é uma mudança com prazo. Vamos agendar uma simulação gratuita com um especialista?
+```
+
+Para testar, rode localmente com Docker ([Como rodar localmente](#como-rodar-localmente)) ou publique uma demonstração gratuita na Vercel usando o Gemini e o Neon ([Deploy na Vercel](#deploy-na-vercel)).
+
+---
+
 ## Sobre o projeto
 
-Projeto de portfólio que simula o atendimento automatizado de uma correspondente de financiamento imobiliário via WhatsApp. Um agente conversacional conduz o lead por um funil de qualificação (nome → idade → motivo para comprar o imóvel) e decide, com base em busca semântica, se o lead está qualificado para uma simulação gratuita com um especialista.
+Correspondentes de financiamento recebem muitos contatos pelo WhatsApp, e o tempo do especialista que faz a simulação é o recurso mais caro da operação. Este projeto automatiza a triagem. O agente conversa com o lead, coleta os dados com as palavras dele e separa quem tem um motivo concreto para comprar agora (sair do aluguel, casamento, família crescendo) de quem está só pesquisando. Quem se qualifica recebe a oferta de simulação. Quem não se qualifica recebe uma resposta educada e a oferta de conteúdo para depois.
 
-O projeto demonstra:
+O ponto central foi decidir o que fica com o modelo de linguagem e o que fica com o código. O LLM só faz o que exige linguagem: extrair dados de texto livre e escrever a resposta. Avançar no funil e qualificar o lead são decisões de código determinístico, testáveis sem chamar nenhum provedor. Os detalhes estão em [Decisões técnicas](#decisões-técnicas).
 
-- Orquestração de agentes com **LangGraph** (grafo de estados com nós especializados)
-- **RAG** com Pinecone e embeddings da OpenAI para classificação por similaridade semântica
-- API REST em **NestJS** com Prisma/PostgreSQL e gerenciamento de sessão com expiração
-- Ambiente 100% containerizado (**Docker Compose**) com setup automático
-- Testes unitários, de integração e e2e com cobertura mínima de 85% e pipeline de **CI/CD** no GitHub Actions
+## Funcionalidades
 
-## Início rápido
+**Conversa**
+- Extrai nome, idade e motivo de mensagens livres, inclusive quando o lead manda mais de um dado na mesma mensagem
+- Aceita a data de nascimento no lugar da idade e calcula a idade a partir dela
+- Responde perguntas do lead no meio do funil ("por que você precisa da minha idade?") antes de pedir o dado de novo, sem repetir cumprimentos
+- Qualifica pelo motivo da compra, comparando o significado do texto com uma lista de motivos fortes
+- Sessão expira após 15 minutos sem atividade. Conversas qualificadas, rejeitadas ou expiradas não aceitam novas mensagens
+- Histórico completo de mensagens e variáveis coletadas no PostgreSQL
 
-1. Clone o repositório
-2. Copie `.env.example` para `.env` e preencha as variáveis
-3. Execute: `docker-compose up` (ou `docker-compose up --build` na primeira vez)
+**API e operação**
+- Funciona com a OpenAI ou com o Gemini (plano gratuito), trocando só variáveis de ambiente
+- Modo demonstração para deploy público: limite por IP (por minuto e por dia), limite diário global e mensagens de até 500 caracteres
+- Cota do provedor esgotada ou chave ausente viram respostas `429` e `503` com mensagem em português, nunca um erro genérico ou um lead rejeitado por engano
+- Endpoint de status com etapa do funil e dados coletados, e health check que testa PostgreSQL e Pinecone
+- Interface web de teste que simula o WhatsApp, mostra status, etapa e variáveis, e abre uma conversa nova com um clique
 
-Pronto! A API estará disponível em `http://localhost:8000` e o frontend em `http://localhost:3000`. Nenhuma configuração manual é necessária após preencher o `.env`.
+## Destaques técnicos
 
-Tudo é executado automaticamente:
-
-- PostgreSQL é iniciado
-- Migrations são aplicadas
-- Pinecone é populado com motivos fortes
-- API inicia e fica pronta para uso
-- Frontend é servido via nginx
+- **Grafo de estados com responsabilidades separadas.** Cinco nós em LangGraph, e só dois chamam o LLM (extração e resposta). As transições do funil são funções puras sobre o estado, e a qualificação é um score numérico de similaridade.
+- **Falha não vira rejeição.** Há dois tipos de falha, tratados de forma diferente. Erro do provedor (cota estourada, chave inválida) sobe até o controller e vira `429` ou `503`. Qualquer outra falha na análise do motivo deixa `qualified` em aberto, mantém o motivo salvo e pede ao lead uma nova mensagem, e o grafo encerra o turno em vez de entrar em loop. Antes dessas correções, um índice com dimensão errada ou uma cota esgotada reprovavam o lead.
+- **Provedor de LLM trocável sem mudar código.** OpenAI por padrão. O Gemini entra pela API compatível com a OpenAI, configurando `OPENAI_BASE_URL`, os modelos e `EMBEDDING_DIMENSIONS`. Tudo fica centralizado em [llm-config.ts](src/core/llm-config.ts), que também remove as penalidades que o Gemini recusa com `400` e limita as tentativas a uma, para a requisição não travar quando a cota acaba.
+- **Limites de uso sem estado em memória.** Na Vercel, as instâncias não compartilham memória. Os contadores ficam na tabela `usage_counters` do PostgreSQL e são incrementados de forma atômica (`INSERT ... ON CONFLICT ... RETURNING`). Os limites por IP são checados antes do global, para que requisições bloqueadas não consumam a cota de todos, e o IP é gravado como hash SHA-256, não em texto.
+- **Seed do Pinecone idempotente e autocorretivo.** O seed cria o índice se ele não existir (dimensão de `EMBEDDING_DIMENSIONS`, cosseno, serverless), compara os motivos gravados com a lista do código, regrava só se houver diferença e apaga os que sobraram quando a lista encolhe. Um índice existente com dimensão incompatível interrompe o seed com a causa explícita no log.
+- **Sobe com um comando.** Com Docker, o `entrypoint.sh` espera o PostgreSQL, valida as variáveis, aplica as migrations (com retry), popula o Pinecone e inicia a API. Na Vercel, a aplicação sobe mesmo sem as chaves dos provedores: `GET /health` responde e a rota de mensagens devolve `503` explicando o que falta.
+- **Testes e CI/CD.** 168 testes unitários e de integração e 5 testes e2e (Jest + Supertest), com cobertura de 95% das linhas e 91% dos branches. O GitHub Actions roda lint, Prettier, build e testes a cada push. Na `main`, o CD publica a imagem Docker no GitHub Container Registry.
 
 ## Stack
 
-- **NestJS** – Framework Node.js
-- **TypeScript** – Linguagem
-- **PostgreSQL** – Banco de dados (Docker Compose)
-- **Prisma** – ORM
-- **LangGraph** – Agente de conversação
-- **OpenAI** – LLM (gpt-4o-mini) e embeddings; também funciona com o Gemini (plano gratuito) via API compatível
-- **Pinecone** – Vector database para RAG
+| Camada | Tecnologias |
+|---|---|
+| Backend | Node.js 20, NestJS 10, TypeScript 5, class-validator |
+| Agente | LangGraph, LangChain, OpenAI `gpt-4o-mini` ou Gemini via API compatível |
+| RAG | Embeddings OpenAI `text-embedding-3-small` ou Gemini `gemini-embedding-001`, Pinecone serverless |
+| Banco | PostgreSQL 16, Prisma 5 |
+| Interface de teste | HTML, CSS e JavaScript puros |
+| Testes | Jest, ts-jest, Supertest |
+| Infra | Docker Compose e nginx (local), Vercel e Neon (demonstração), GitHub Actions (CI e CD para o GHCR) |
 
-## Estrutura do projeto
+## Arquitetura
+
+```mermaid
+flowchart LR
+    L([Lead]) --> UI[Interface de teste<br/>nginx local ou a própria API na Vercel]
+    UI -->|POST /conversations/:phone/messages| API[API NestJS]
+    API --> DB[(PostgreSQL<br/>conversas, mensagens e contadores)]
+    API --> AG{{Grafo LangGraph}}
+    AG -->|extração e resposta| LLM[OpenAI ou Gemini<br/>chat]
+    AG -->|qualificação| RAG[RagService]
+    RAG --> EMB[OpenAI ou Gemini<br/>embeddings]
+    RAG --> PC[(Pinecone<br/>motivos fortes)]
+```
+
+Cada mensagem do lead percorre o grafo uma vez:
+
+```mermaid
+flowchart TD
+    IN([mensagem do lead]) --> A[analyze<br/>LLM extrai nome, idade e motivo]
+    A --> D[detect<br/>define a etapa a partir do estado]
+    D --> V[validate<br/>avança a etapa se o dado chegou]
+    V -->|motivo recebido| Q[queryPinecone<br/>similaridade com os motivos fortes]
+    V -->|demais casos| G[generate<br/>LLM escreve a resposta da etapa]
+    Q -->|score calculado| D
+    Q -->|falha técnica| F([fim do turno com aviso ao lead])
+    G --> OUT([resposta])
+```
+
+O caminho de uma requisição pela API:
 
 ```
-src/
-├── agents/              # Agente LangGraph, grafo e nós
-│   ├── graph/           # Grafo do funil
-│   │   ├── funnel-graph.ts
-│   │   └── nodes/       # analyze-message, detect-step, validate-response, query-pinecone, generate-response
-│   └── state/           # conversation-state
-├── conversations/       # Controller, service e DTOs
-├── core/                # Configuração, database (Prisma), env-validator
-├── health/              # Health check
-├── services/            # RAG, sessão, conversation, pinecone-seed
-├── scripts/             # seed-pinecone (entrypoint do Docker ou `npm run seed:pinecone`)
-└── main.ts
+POST /conversations/:phoneNumber/messages
+  → MessageProtectionGuard                  exige as chaves; com DEMO_MODE=1, aplica os limites de uso
+  → ValidationPipe                          content obrigatório, até 500 caracteres
+  → ConversationsController
+    → ConversationsService.processMessage()
+      → ConversationService.findOrCreateConversation()   cria a conversa ou marca como expirada
+      → grava a mensagem do lead e carrega o histórico
+      → LangGraphAgentService.processMessage()           roda o grafo
+      → atualiza variáveis, etapa e status               qualified e rejected encerram a conversa
+      → grava a resposta do agente
+    ← resposta + estado atual da conversa
+  ✗ erro do provedor → 429 (cota) ou 503 (chave)
 ```
 
-## Endpoints
+Padrões usados:
 
-### POST /conversations/:phoneNumber/messages
+- **Estado com reducers "último valor não nulo vence":** cada canal do grafo mantém o valor anterior quando um nó devolve `null`. Um dado coletado numa mensagem não se perde quando a mensagem seguinte não o repete.
+- **Nós como funções:** cada nó recebe o estado e devolve só o que mudou. O `RagService` é injetado na fábrica do grafo, então os testes trocam a busca vetorial por um mock sem tocar nos nós.
+- **Duas camadas de serviço:** `conversations/` orquestra o fluxo HTTP e `services/` cuida de persistência, sessão, limites de uso e RAG.
+- **Tradução de erros num único lugar:** [provider-errors.ts](src/core/provider-errors.ts) converte as falhas de OpenAI, Gemini e Pinecone em `HttpException`. Os nós do grafo só decidem se repassam o erro ou se tratam a falha localmente.
 
-Processa uma mensagem do usuário e retorna a resposta do agente.
+## Decisões técnicas
 
-**Requisição:**
+### O LLM extrai e escreve, o código decide
+
+A forma mais rápida de montar um agente como esse é um único prompt: "colete nome, idade e motivo e diga se o lead está qualificado". Funciona na demonstração, mas a decisão fica escondida dentro do modelo. Não dá para testar sem chamar a API, não dá para explicar ao especialista por que um lead foi rejeitado, e trocar de modelo (de `gpt-4o-mini` para o Gemini, por exemplo) pode mudar a regra de negócio sem ninguém perceber.
+
+Aqui o trabalho é dividido:
+
+| Responsabilidade | Quem faz | Como |
+|---|---|---|
+| Extrair nome, idade e motivo do texto livre | LLM | Prompt que exige JSON. A idade só é aceita se for inteira e plausível |
+| Decidir a etapa do funil | Código | `detect` e `validate`, funções puras sobre o estado |
+| Qualificar o lead | Código + embeddings | Similaridade de cosseno com os motivos fortes, comparada a um limiar |
+| Escrever a resposta | LLM | Um prompt por etapa, com o histórico e regras de conversa |
+
+O resultado é que toda decisão tem um motivo verificável (um score), o funil inteiro é testado com o LLM mockado e trocar de modelo de chat não muda nenhuma regra de negócio.
+
+### O limiar de qualificação
+
+O lead é qualificado quando a similaridade entre o motivo dele e o motivo forte mais próximo chega a `RAG_QUALIFIED_SCORE_THRESHOLD`. O valor inicial era 0,75. Medindo com `text-embedding-3-small`, motivos fortes escritos com outras palavras ficaram entre 0,67 e 0,89, e motivos fracos, entre 0,32 e 0,41. Com 0,75, parte das paráfrases legítimas seria rejeitada. Baixei para 0,6, que fica no intervalo vazio entre os dois grupos.
+
+O limiar depende do modelo de embedding. Ao trocar de modelo ou de dimensão (por exemplo, para o `gemini-embedding-001`), ele precisa ser medido de novo.
+
+## Como rodar localmente
+
+Pré-requisitos: Docker, uma chave da OpenAI (ou do Gemini, gratuita; veja [Usar o Gemini](#usar-o-gemini-plano-gratuito)) e uma chave do Pinecone (o plano gratuito basta).
+
+```bash
+cp .env.example .env    # preencha LLM_API_KEY e PINECONE_API_KEY
+docker compose up --build
+```
+
+- Interface de teste: http://localhost:3000
+- API: http://localhost:8000
+
+Na primeira subida, a API aplica as migrations, cria o índice no Pinecone se ele não existir e grava os motivos fortes. Não há nenhum passo manual.
+
+Pela interface, siga o funil e teste os dois desfechos: um motivo forte como "Quero sair do aluguel e ter minha casa própria" leva a **qualified**, e um motivo fraco como "Só estou pesquisando preços" leva a **rejected**. A interface gera um número de telefone fictício a cada carregamento, e o botão **Nova conversa** gera outro, para não cair numa conversa já encerrada. Mais detalhes em [frontend/README.md](frontend/README.md).
+
+Pelo terminal:
+
+```bash
+curl -X POST http://localhost:8000/conversations/5511999999999/messages \
+  -H "Content-Type: application/json" \
+  -d '{"content": "Oi, meu nome é Maria"}'
+```
+
+Para ver os logs da API: `docker compose logs -f api`. Para voltar o banco ao estado inicial: `docker compose down -v && docker compose up --build`.
+
+<details>
+<summary><strong>Endpoints</strong></summary>
+
+#### `POST /conversations/:phoneNumber/messages`
+
+Processa uma mensagem do lead e devolve a resposta do agente.
 
 ```json
-{
-  "content": "Olá, meu nome é Maria"
-}
-```
+// requisição
+{ "content": "Olá, meu nome é Maria" }
 
-**Resposta:**
-
-```json
+// resposta
 {
   "type": "text",
   "content": "Prazer, Maria! Quantos anos você tem?",
@@ -89,73 +192,73 @@ Processa uma mensagem do usuário e retorna a resposta do agente.
     "phoneNumber": "5511999999999",
     "status": "active",
     "funnelStep": "collect_age",
-    "variables": {
-      "name": "Maria"
-    }
+    "variables": { "name": "Maria" }
   }
 }
 ```
 
-### GET /conversations/:phoneNumber/status
+| Código | Quando |
+|---|---|
+| `400` | Body inválido ou mensagem com mais de 500 caracteres |
+| `429` | Cota do provedor de IA esgotada ou, com `DEMO_MODE=1`, limite por IP atingido |
+| `503` | Chave de um provedor ausente ou inválida ou, com `DEMO_MODE=1`, limite diário global atingido |
+| `500` | Conversa expirada ou já encerrada (veja [Limitações](#limitações-conhecidas-e-próximos-passos)) |
 
-Retorna o status atual da conversa.
+#### `GET /conversations/:phoneNumber/status`
 
-**Resposta:**
+Status atual da conversa. Responde 404 se o número ainda não tiver conversa.
 
 ```json
 {
   "phoneNumber": "5511999999999",
   "status": "active",
-  "funnelStep": "collect_age",
-  "variables": {
-    "name": "Maria",
-    "age": 35,
-    "purchaseReason": "Quero sair do aluguel"
-  }
+  "funnelStep": "collect_purchase_reason",
+  "variables": { "name": "Maria", "age": 35 }
 }
 ```
 
-### GET /health
-
-Verifica a saúde da API e as conexões com dependências.
-
-**Resposta (serviços conectados):**
+#### `GET /health`
 
 ```json
-{
-  "status": "ok",
-  "database": "connected",
-  "pinecone": "connected"
-}
+{ "status": "ok", "database": "connected", "pinecone": "connected" }
 ```
 
-Se PostgreSQL ou Pinecone estiverem indisponíveis, `status` será `"error"` e os respectivos campos `"disconnected"`.
+Se o PostgreSQL ou o Pinecone estiverem fora, `status` vira `"error"` e o campo correspondente, `"disconnected"`.
 
-## Variáveis de ambiente
+</details>
 
-Copie `.env.example` para `.env` e configure:
+<details>
+<summary><strong>Variáveis de ambiente</strong></summary>
 
-- `PORT` – Porta da API (padrão: 8000; usado pelo Docker)
-- `DATABASE_URL` – URL de conexão PostgreSQL
-- `LLM_API_KEY` – Chave da API do modelo: OpenAI ou Gemini, veja abaixo (alias aceito: `OPENAI_API_KEY`)
-- `OPENAI_BASE_URL` – URL base de uma API compatível com a OpenAI (opcional; alias `LLM_BASE_URL`; padrão: OpenAI)
-- `OPENAI_MODEL` – Modelo de chat (padrão: gpt-4o-mini)
-- `OPENAI_TEMPERATURE` – Temperature do chat para todos os nós (vazio: 0.7 na análise e 0.8 na resposta). Modelos de raciocínio, como `gpt-6-luna`, só aceitam `1`
-- `OPENAI_EMBEDDING_MODEL` – Modelo de embeddings (padrão: text-embedding-3-small)
-- `EMBEDDING_DIMENSIONS` – Dimensão dos embeddings e do índice Pinecone (padrão: 1536)
-- `PINECONE_API_KEY` – Chave da API Pinecone
-- `PINECONE_INDEX_NAME` – Nome do índice Pinecone
-- `PINECONE_ENVIRONMENT` – Ambiente Pinecone
-- `SESSION_EXPIRY_MINUTES` – Minutos para expiração de sessão (padrão: 15)
-- `RAG_QUALIFIED_SCORE_THRESHOLD` – Threshold para qualificação (padrão: 0.6)
-- `SKIP_PINECONE_SEED` – Pular seed do Pinecone (0 ou 1, padrão: 0)
-- `FRONTEND_URL` – URL do frontend para CORS (opcional; padrão: `http://localhost:3000`)
-- `DEMO_MODE` – `1` ativa os limites de uso da demonstração pública (padrão: 0)
-- `RATE_LIMIT_IP_PER_MINUTE`, `RATE_LIMIT_IP_PER_DAY`, `RATE_LIMIT_DAILY_TOTAL` – limites do modo demonstração (padrões: 6, 60 e 300)
+Todas estão em [.env.example](.env.example). Com Docker Compose, só `LLM_API_KEY` e `PINECONE_API_KEY` precisam ser preenchidas, porque as demais têm padrão no [docker-compose.yml](docker-compose.yml).
 
-## Usar Gemini (plano gratuito)
+| Variável | Descrição |
+|---|---|
+| `DATABASE_URL` | Conexão com o PostgreSQL (`postgresql://...`). O Compose já aponta para o serviço dele |
+| `LLM_API_KEY` | Chave do provedor de LLM, OpenAI (`sk-...`) ou Gemini. Alias aceito: `OPENAI_API_KEY` |
+| `OPENAI_BASE_URL` | Endpoint compatível com a API da OpenAI. Vazio usa a OpenAI. Alias: `LLM_BASE_URL` |
+| `OPENAI_MODEL` | Modelo de chat. Padrão `gpt-4o-mini` |
+| `OPENAI_TEMPERATURE` | Temperature para todos os nós. Vazio usa 0,7 na extração e 0,8 na resposta. Modelos de raciocínio só aceitam `1` |
+| `OPENAI_EMBEDDING_MODEL` | Modelo de embedding. Padrão `text-embedding-3-small` |
+| `EMBEDDING_DIMENSIONS` | Dimensão dos embeddings e do índice Pinecone. Padrão `1536` |
+| `PINECONE_API_KEY` | Chave do Pinecone (`pcsk_...`) |
+| `PINECONE_INDEX_NAME` | Nome do índice. Se não existir, o seed cria |
+| `PINECONE_ENVIRONMENT` | `gcp-starter` (plano gratuito) cria o índice em `aws/us-east-1` |
+| `RAG_QUALIFIED_SCORE_THRESHOLD` | Score mínimo para qualificar. Padrão `0.6` |
+| `SESSION_EXPIRY_MINUTES` | Minutos sem atividade até a sessão expirar. Padrão `15` |
+| `SKIP_PINECONE_SEED` | `1` pula o seed na subida com Docker |
+| `SEED_PINECONE_ON_BUILD` | `1` roda o seed durante o build na Vercel |
+| `DEMO_MODE` | `1` liga os limites de uso da demonstração pública |
+| `RATE_LIMIT_IP_PER_MINUTE` / `RATE_LIMIT_IP_PER_DAY` / `RATE_LIMIT_DAILY_TOTAL` | Limites do modo demonstração. Padrões `6`, `60` e `300` |
+| `FRONTEND_URL` | Origem liberada no CORS. Padrão `http://localhost:3000` |
+| `PORT` | Porta da API. Padrão `8000` |
 
-A API compatível com a OpenAI do Gemini aceita chat completions e embeddings, então basta configurar o `.env` (ou as variáveis do ambiente); o código não muda. Os padrões continuam sendo OpenAI.
+</details>
+
+<details>
+<summary><strong id="usar-o-gemini-plano-gratuito">Usar o Gemini (plano gratuito)</strong></summary>
+
+A API do Gemini compatível com a OpenAI aceita chat completions e embeddings, então basta configurar o `.env` (ou as variáveis do ambiente). O código não muda, e os padrões continuam sendo da OpenAI.
 
 ```env
 LLM_API_KEY=<chave do Google AI Studio>
@@ -165,28 +268,26 @@ OPENAI_EMBEDDING_MODEL=gemini-embedding-001
 EMBEDDING_DIMENSIONS=768
 ```
 
-- Crie a chave em https://aistudio.google.com/apikey (não exige cartão). Os modelos acima têm camada gratuita; os limites por minuto e por dia aparecem no AI Studio e são aplicados por projeto. Se a cota estourar, a API responde `429` com mensagem em português.
+- Crie a chave em https://aistudio.google.com/apikey (não exige cartão). Os modelos acima têm camada gratuita, com limites por minuto e por dia aplicados por projeto e visíveis no AI Studio. Se a cota estourar, a API responde `429` com mensagem em português.
 - Alternativas gratuitas de chat: `gemini-3.1-flash-lite` e `gemini-3.8-flash`. Para embeddings também existe `gemini-embedding-2`.
-- `gemini-embedding-001` gera 3072 dimensões por padrão e aceita de 128 a 3072 (recomendados: 768, 1536 e 3072). `EMBEDDING_DIMENSIONS` é enviado como `dimensions` nas chamadas de embeddings e define a dimensão do índice Pinecone criado pelo seed.
-- Embeddings de modelos diferentes não são comparáveis: ao trocar de provedor ou de dimensão, use outro `PINECONE_INDEX_NAME` (ou apague o índice) e rode o seed novamente. O seed falha com mensagem clara se o índice existente tiver outra dimensão.
-- A escala das similaridades muda entre modelos. Se o resultado da qualificação não fizer sentido, ajuste `RAG_QUALIFIED_SCORE_THRESHOLD`.
-- No Docker, `OPENAI_BASE_URL` e `EMBEDDING_DIMENSIONS` são repassados pelo `docker-compose.yml`.
+- `gemini-embedding-001` gera 3072 dimensões por padrão e aceita de 128 a 3072 (recomendados: 768, 1536 e 3072). `EMBEDDING_DIMENSIONS` é enviado como `dimensions` nas chamadas de embeddings e define a dimensão do índice criado pelo seed.
+- Embeddings de modelos diferentes não são comparáveis. Ao trocar de provedor ou de dimensão, use outro `PINECONE_INDEX_NAME` (ou apague o índice) e rode o seed de novo. Meça também o limiar de qualificação, porque a escala das similaridades muda entre modelos.
 
-## Deploy na Vercel (demonstração pública)
+</details>
 
-O projeto roda na Vercel (plano gratuito) como uma Vercel Function NestJS, com PostgreSQL da Neon e o frontend estático (`frontend/`) servido pela própria aplicação na mesma origem.
+<details>
+<summary><strong id="deploy-na-vercel">Deploy na Vercel</strong></summary>
+
+A demonstração roda no plano gratuito da Vercel como uma Vercel Function NestJS, com PostgreSQL da Neon e a interface de teste servida pela própria API na mesma origem (sem CORS).
 
 1. `vercel link` e `vercel integration add neon --billing-plan free_v3` (provisiona `DATABASE_URL` e `DATABASE_URL_UNPOOLED`).
-2. Aplique as migrations a partir da sua máquina, usando a conexão direta:
+2. Aplique as migrations da sua máquina, usando a conexão direta:
    ```bash
    vercel env pull .env.production.local --environment=production
    DATABASE_URL="<valor de DATABASE_URL_UNPOOLED>" npx prisma migrate deploy
    ```
-3. Cadastre as variáveis (`vercel env add NOME production`): `LLM_API_KEY`, `PINECONE_API_KEY`, `PINECONE_INDEX_NAME`, `PINECONE_ENVIRONMENT` (use `aws-us-east-1`: o plano Starter do Pinecone só cria índices serverless na AWS us-east-1), `DEMO_MODE=1` e, para o Gemini, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_EMBEDDING_MODEL` e `EMBEDDING_DIMENSIONS`.
-4. Popule o Pinecone (não há entrypoint na Vercel). Com as variáveis em um `.env` local (ignorado pelo git, por exemplo via `vercel env pull .env --environment=production`):
-   ```bash
-   npm run seed:pinecone
-   ```
+3. Cadastre as variáveis (`vercel env add NOME production`): `LLM_API_KEY`, `PINECONE_API_KEY`, `PINECONE_INDEX_NAME`, `PINECONE_ENVIRONMENT=aws-us-east-1` (o plano Starter do Pinecone só cria índices serverless na AWS us-east-1), `DEMO_MODE=1` e, para o Gemini, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_EMBEDDING_MODEL` e `EMBEDDING_DIMENSIONS`.
+4. Popule o Pinecone. Na Vercel não há entrypoint: rode `npm run seed:pinecone` localmente com as variáveis de produção num `.env` (ignorado pelo git), ou defina `SEED_PINECONE_ON_BUILD=1` para o seed rodar no build.
 5. `vercel deploy --prod`.
 
 Roteiro de teste da conversa completa (troque `URL` pela URL do deploy):
@@ -201,92 +302,38 @@ msg "Quero sair do aluguel e ter minha casa própria"         # motivo forte: qu
 curl -s "$URL/conversations/$P/status"; echo
 ```
 
-Para ver o caminho `rejected`, use outro número e o motivo "Só estou pesquisando preços".
+Para ver o caminho `rejected`, use outro número e o motivo "Só estou pesquisando preços". Fora de `localhost`, a interface exibe a faixa "Modo demonstração".
 
-Sem as chaves, a aplicação sobe, `GET /health` responde `200` e `POST /conversations/:phone/messages` responde `503` com mensagem clara.
+</details>
 
-**Proteções da rota pública** (`POST /conversations/:phoneNumber/messages`):
+<details>
+<summary><strong>Desenvolvimento sem Docker</strong></summary>
 
-- Mensagem com no máximo 500 caracteres (`400` acima disso).
-- Com `DEMO_MODE=1`: limite por IP por minuto e por dia (`429`) e limite diário global (`503`). Os contadores ficam na tabela `usage_counters` do PostgreSQL, atualizados de forma atômica. O limite global é aproximado: o dia é UTC (a cota do Gemini zera à meia-noite do Pacífico), cada mensagem usa 2 chamadas de chat e 1 de embeddings, e o IP vem dos cabeçalhos da Vercel.
-- Cota do provedor excedida: `429`; chave ausente ou inválida: `503`. Em ambos os casos a mensagem não é salva como rejeição do lead.
-- O frontend exibe a faixa "Modo demonstração" quando não está em `localhost`. Em qualquer ambiente, ele gera um número de telefone fictício novo a cada carregamento da página.
-
-O NestJS serve `frontend/` (quando a pasta existe) com `useStaticAssets`; no `docker-compose` o frontend continua sendo servido pelo nginx.
-
-## Desenvolvimento
-
-### Setup local
+Precisa de Node.js 20 e de um PostgreSQL acessível (dá para subir só o banco com `docker compose up postgres`).
 
 ```bash
 npm install
 npx prisma generate
 npx prisma migrate dev
+npm run seed:pinecone
 npm run start:dev
 ```
 
-### Testes
+</details>
 
-```bash
-# Testes unitários + integração (entrypoint, etc.)
-npm test
+## O funil
 
-# Com cobertura (mínimo 85%)
-npm run test:cov
+| Etapa | O que o agente pede | Avança quando |
+|---|---|---|
+| `collect_name` | O nome | O nome é extraído da mensagem |
+| `collect_age` | A idade, que define o prazo máximo do financiamento | Chega uma idade inteira entre 1 e 119 anos, ou uma data de nascimento |
+| `collect_purchase_reason` | O motivo para comprar agora | O motivo é extraído e comparado aos motivos fortes |
+| `qualified` | Oferece a simulação gratuita | Score ≥ 0,6. A conversa é encerrada |
+| `rejected` | Oferece conteúdo sobre financiamento | Score < 0,6. A conversa é encerrada |
 
-# Testes e2e (API com mocks; requer build)
-npm run test:e2e
+O status da conversa vai de `active` para `qualified`, `rejected` ou `expired`. A expiração é verificada sempre que a conversa é acessada, comparando `lastActivity` com `SESSION_EXPIRY_MINUTES`.
 
-# Modo watch
-npm run test:watch
-```
-
-- `npm test` executa testes em `**/*.spec.ts` e `**/*.integration.spec.ts`.
-- `npm run test:e2e` executa `test/**/*.e2e-spec.ts` (config em `test/jest-e2e.json`).
-
-### Migrations
-
-```bash
-# Criar nova migration
-npx prisma migrate dev
-
-# Aplicar migrations (produção)
-npx prisma migrate deploy
-```
-
-## Fluxo do funil
-
-A conversa segue em português:
-
-1. **collect_name** – Coleta o nome do usuário  
-   - Ex.: Cliente: "Oi" → IA: "Olá! Sou a assistente de financiamento imobiliário. Como você se chama?"  
-   - Cliente: "Maria" → IA: "Prazer, Maria! Quantos anos você tem?"
-2. **collect_age** – Coleta a idade, que define o prazo máximo do financiamento (se o lead responder com a data de nascimento, a idade é calculada)  
-   - Ex.: Cliente: "Tenho 35 anos" → IA: "Obrigada! Qual o principal motivo para comprar um imóvel agora?"
-3. **collect_purchase_reason** – Coleta o motivo para comprar o imóvel  
-   - Motivo forte (alta similaridade no RAG) → **qualified**  
-   - Motivo fraco (baixa similaridade) → **rejected**
-4. **qualified** – Lead qualificado (motivo forte encontrado via RAG)  
-   - Ex.: "Sair do aluguel é um ótimo objetivo, Maria! Vamos agendar uma simulação gratuita com um especialista?"
-5. **rejected** – Lead não qualificado (motivo fraco)  
-   - Ex.: "Obrigada pelo contato, Maria! Por enquanto não vamos agendar a simulação, mas posso te enviar conteúdos sobre financiamento."
-
-## Gerenciamento de sessão
-
-- Sessões expiram após 15 minutos sem atividade
-- Status pode transicionar: `active` → `expired` | `qualified` | `rejected`
-- `lastActivity` é atualizado automaticamente a cada mensagem
-
-## RAG e qualificação
-
-O sistema usa RAG (Retrieval Augmented Generation) com Pinecone para qualificar leads:
-
-- Motivos fortes são armazenados no Pinecone
-- Quando o usuário fornece um motivo, o sistema busca motivos similares
-- Se a similaridade for ≥ 0,6, o lead é qualificado (com `text-embedding-3-small`, motivos fortes escritos de outro jeito ficam entre 0,67 e 0,89; motivos fracos, entre 0,32 e 0,41)
-- Caso contrário, o lead é rejeitado
-
-**Motivos fortes pré-cadastrados:**
+**Motivos fortes cadastrados** (em [pinecone-seed.service.ts](src/services/pinecone-seed.service.ts)):
 
 - "Quero sair do aluguel e ter minha casa própria"
 - "Vou me casar e precisamos de um lugar para morar"
@@ -294,79 +341,66 @@ O sistema usa RAG (Retrieval Augmented Generation) com Pinecone para qualificar 
 - "O proprietário pediu o imóvel e preciso me mudar em poucos meses"
 - "Fui transferido a trabalho e vou me mudar de cidade"
 
-Ao mudar essa lista em `pinecone-seed.service.ts`, o próximo seed regrava o índice automaticamente.
+Ao mudar essa lista, o próximo seed regrava o índice sozinho.
 
-## Docker
-
-### Build
+## Testes
 
 ```bash
-docker-compose build
+npm test              # 168 testes unitários e de integração
+npm run test:cov      # mesmos testes, com cobertura mínima de 85%
+npm run test:e2e      # 5 testes e2e da camada HTTP
+npm run lint && npm run format:check
 ```
 
-### Executar
+Nenhum teste chama a OpenAI, o Gemini ou o Pinecone: os clientes externos são mockados. Os testes cobrem cada nó do grafo, o grafo completo com o RAG aprovando e falhando, a tradução de erros dos provedores, os limites do modo demonstração, o seed do Pinecone (índice desatualizado, lista que encolheu, dimensão incompatível), a validação de ambiente, o `entrypoint.sh` e as migrations. Os testes e2e sobem o módulo NestJS completo com os serviços mockados e verificam validação de entrada (400) e o formato das respostas.
 
-```bash
-docker-compose up
-# ou, na primeira vez: docker-compose up --build
+Cobertura atual: 94,9% das linhas, 93,8% dos statements, 91,1% dos branches e 100% das funções.
+
+O CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda lint, Prettier, build, testes unitários e e2e em pushes e pull requests para a `main`. O CD ([.github/workflows/cd.yml](.github/workflows/cd.yml)) gera a imagem Docker e publica no `ghcr.io` a cada push na `main` e a cada tag `v*`.
+
+## Estrutura do projeto
+
+```
+src/
+├── agents/
+│   ├── graph/
+│   │   ├── funnel-graph.ts     # Montagem do grafo e das arestas condicionais
+│   │   └── nodes/              # analyze, detect, validate, query-pinecone, generate
+│   ├── state/                  # Formato do estado da conversa
+│   └── langgraph-agent.service.ts
+├── conversations/              # Controller, guard de proteção da rota, orquestração e DTOs
+├── services/                   # Persistência, sessão, limites de uso, RAG e seed do Pinecone
+├── core/                       # Prisma, validação de ambiente, configuração do LLM, erros dos provedores
+├── health/                     # Health check
+├── scripts/                    # seed-pinecone (entrypoint, npm run seed:pinecone ou build na Vercel)
+└── main.ts                     # Boot; serve frontend/ quando a pasta existe
+
+prisma/                         # Schema e migrations
+test/                           # e2e e integração do entrypoint
+frontend/                       # Interface de teste (HTML, CSS, JS)
+nginx/                          # Configuração do nginx que serve a interface no Docker
+entrypoint.sh                   # Espera o banco, migra, faz o seed e sobe a API
+docker-compose.yml              # PostgreSQL + API + interface
+vercel.json                     # Deploy da API como Vercel Function
 ```
 
-### Logs
+## Limitações conhecidas e próximos passos
 
-```bash
-docker-compose logs -f api
-```
+- **Ainda não há integração real com o WhatsApp.** A API recebe cada mensagem por REST, identificada pelo telefone, e a interface de teste faz o papel do WhatsApp. O próximo passo é um webhook da WhatsApp Cloud API chamando o mesmo serviço.
+- **Uma conversa encerrada não recomeça.** O telefone é único na tabela de conversas, e depois de `qualified`, `rejected` ou `expired` novas mensagens são recusadas. A interface contorna gerando outro número. O certo seria abrir uma nova conversa para o mesmo número.
+- **Erros de regra respondem HTTP 500.** Mandar mensagem para uma conversa expirada ou encerrada devolve 500 com a descrição do erro. O correto seria 409 ou 410.
+- **A idade é coletada, mas não entra na decisão.** Hoje só o motivo qualifica. O passo natural é calcular o prazo máximo do financiamento a partir da idade e repassar ao especialista.
+- **A qualificação compara com apenas cinco exemplos.** A busca usa o vizinho mais próximo (`topK: 1`). Um motivo legítimo que não se pareça com nenhum dos cinco fica abaixo do limiar. Ampliar a lista ou cadastrar também exemplos de motivos fracos deixaria a classificação mais robusta.
+- **Os limites de uso são aproximados e não há autenticação.** Os limites só valem com `DEMO_MODE=1`. O global conta mensagens, não chamadas ao provedor (cada mensagem faz duas chamadas de chat e, quando chega o motivo, uma de embeddings). O dia é contado em UTC, enquanto a cota do Gemini zera à meia-noite do Pacífico.
 
-### Parar
+## Documentação
 
-```bash
-docker-compose down
-```
+- [CHANGELOG.md](CHANGELOG.md): histórico de versões
+- [frontend/README.md](frontend/README.md): uso da interface de teste
 
-### Limpar volumes
+## Autor
 
-```bash
-docker-compose down -v
-```
-
-## Frontend
-
-Uma interface web simples está disponível para testar a API:
-
-- **URL**: `http://localhost:3000`
-- **Funcionalidades**:
-  - Campo para configurar número de telefone
-  - Área de chat que simula conversas WhatsApp
-  - Exibição do status da conversa e informações coletadas
-  - Indicadores visuais para diferentes status (active, qualified, rejected, expired)
-
-### Testar pelo frontend
-
-1. Com o projeto rodando (`docker-compose up`), abra `http://localhost:3000` no navegador.
-2. O número de telefone é gerado a cada carregamento da página (número fictício novo, para não cair numa conversa já encerrada). Ajuste a URL da API se precisar (padrão: http://localhost:8000).
-3. Clique em **Verificar Status** para ver o status atual da conversa (ou "-" se ainda não houver conversa).
-4. Digite uma mensagem no campo de texto e clique em **Enviar** (ou pressione Enter).
-5. Siga o fluxo do funil: a IA pede nome → idade → motivo para comprar o imóvel. Motivos fortes (ex.: "Quero sair do aluguel e ter minha casa própria") levam a **qualified**; motivos fracos (ex.: "Só estou pesquisando preços") levam a **rejected**.
-
-Para mais detalhes e opções de servidor local, consulte [frontend/README.md](frontend/README.md).
-
-## Automação
-
-O sistema é totalmente automatizado:
-
-1. **Entrypoint** (`entrypoint.sh`) executa:
-   - Aguarda PostgreSQL estar pronto
-   - Valida variáveis de ambiente
-   - Gera Prisma Client
-   - Aplica migrations
-   - Popula Pinecone (se necessário)
-   - Inicia servidor NestJS
-
-2. **Docker Compose** garante:
-   - PostgreSQL inicia primeiro com health check
-   - API aguarda PostgreSQL estar saudável
-   - Frontend é servido via nginx
-   - Dependências são resolvidas automaticamente
+**Renato Saldanha** · [GitHub](https://github.com/renato-saldanha) · [renatosaldanha.com.br](https://www.renatosaldanha.com.br)
 
 ## Licença
 
