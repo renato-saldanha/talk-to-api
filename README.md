@@ -2,6 +2,14 @@
 
 API NestJS que processa mensagens WhatsApp usando LangGraph, extrai variáveis do funil de qualificação, qualifica leads via RAG (Pinecone) e gerencia expiração de sessão.
 
+[![CI](https://github.com/renato-saldanha/talk-to-api/actions/workflows/ci.yml/badge.svg)](https://github.com/renato-saldanha/talk-to-api/actions/workflows/ci.yml)
+![Node.js](https://img.shields.io/badge/Node.js-20-5FA04E?logo=nodedotjs&logoColor=white)
+![NestJS](https://img.shields.io/badge/NestJS-10-E0234E?logo=nestjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C?logo=langgraph&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker%20Compose-2496ED?logo=docker&logoColor=white)
+
 ## Sobre o projeto
 
 Projeto de portfólio que simula o atendimento automatizado de uma correspondente de financiamento imobiliário via WhatsApp. Um agente conversacional conduz o lead por um funil de qualificação (nome → idade → motivo para comprar o imóvel) e decide, com base em busca semântica, se o lead está qualificado para uma simulação gratuita com um especialista.
