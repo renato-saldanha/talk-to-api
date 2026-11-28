@@ -7,6 +7,7 @@
 - Deploy na Vercel (demonstração pública): `vercel.json`, script `vercel-build`, frontend estático servido pela aplicação, `npm run seed:pinecone`.
 - Proteção da rota de mensagens: limite de 500 caracteres, limites por IP e diário global (`DEMO_MODE=1`, tabela `usage_counters`), respostas `429`/`503` em português para cota excedida ou chave ausente.
 - Frontend: faixa "Modo demonstração", número de telefone fictício por visitante e botão "Nova conversa".
+- `npm run eval:threshold`: mede, num gabarito de 18 motivos fortes e fracos, o score de cada caso contra os motivos fortes e sugere o limiar de qualificação para o modelo de embedding configurado.
 
 ### Changed
 - Nós do agente usam `ChatOpenAI` (chat completions) em vez do endpoint de completions legado.

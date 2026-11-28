@@ -9,6 +9,7 @@
     "build": "nest build",
     "vercel-build": "prisma generate && nest build && (if [ \"$SEED_PINECONE_ON_BUILD\" = \"1\" ]; then ts-node src/scripts/seed-pinecone.ts || echo \"Seed do Pinecone falhou, veja o log acima\"; fi)",
     "seed:pinecone": "ts-node src/scripts/seed-pinecone.ts",
+    "eval:threshold": "ts-node src/scripts/eval-threshold.ts",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",

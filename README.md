@@ -58,7 +58,7 @@ O ponto central foi decidir o que fica com o modelo de linguagem e o que fica co
 - **Limites de uso sem estado em memória.** Na Vercel, as instâncias não compartilham memória. Os contadores ficam na tabela `usage_counters` do PostgreSQL e são incrementados de forma atômica (`INSERT ... ON CONFLICT ... RETURNING`). Os limites por IP são checados antes do global, para que requisições bloqueadas não consumam a cota de todos, e o IP é gravado como hash SHA-256, não em texto.
 - **Seed do Pinecone idempotente e autocorretivo.** O seed cria o índice se ele não existir (dimensão de `EMBEDDING_DIMENSIONS`, cosseno, serverless), compara os motivos gravados com a lista do código, regrava só se houver diferença e apaga os que sobraram quando a lista encolhe. Um índice existente com dimensão incompatível interrompe o seed com a causa explícita no log.
 - **Sobe com um comando.** Com Docker, o `entrypoint.sh` espera o PostgreSQL, valida as variáveis, aplica as migrations (com retry), popula o Pinecone e inicia a API. Na Vercel, a aplicação sobe mesmo sem as chaves dos provedores: `GET /health` responde e a rota de mensagens devolve `503` explicando o que falta.
-- **Testes e CI/CD.** 171 testes unitários e de integração e 6 testes e2e (Jest + Supertest), com cobertura de 95% das linhas e 91% dos branches. O GitHub Actions roda lint, Prettier, build e testes a cada push. Na `main`, o CD publica a imagem Docker no GitHub Container Registry.
+- **Testes e CI/CD.** 177 testes unitários e de integração e 6 testes e2e (Jest + Supertest), com cobertura de 95% das linhas e 91% dos branches. O GitHub Actions roda lint, Prettier, build e testes a cada push. Na `main`, o CD publica a imagem Docker no GitHub Container Registry.
 
 ## Stack
 
@@ -144,9 +144,22 @@ O resultado é que toda decisão tem um motivo verificável (um score), o funil 
 
 ### O limiar de qualificação
 
-O lead é qualificado quando a similaridade entre o motivo dele e o motivo forte mais próximo chega a `RAG_QUALIFIED_SCORE_THRESHOLD`. O valor inicial era 0,75. Medindo com `text-embedding-3-small`, motivos fortes escritos com outras palavras ficaram entre 0,67 e 0,89, e motivos fracos, entre 0,32 e 0,41. Com 0,75, parte das paráfrases legítimas seria rejeitada. Baixei para 0,6, que fica no intervalo vazio entre os dois grupos.
+O lead é qualificado quando a similaridade entre o motivo dele e o motivo forte mais próximo chega a `RAG_QUALIFIED_SCORE_THRESHOLD`. Para escolher o valor, montei um gabarito com 18 casos em [threshold-eval-cases.ts](src/scripts/threshold-eval-cases.ts): dez motivos fortes escritos com outras palavras (dois para cada motivo cadastrado) e oito motivos fracos.
 
-O limiar depende do modelo de embedding. Ao trocar de modelo ou de dimensão (por exemplo, para o `gemini-embedding-001`), ele precisa ser medido de novo.
+| Embedding | Motivos fortes | Motivos fracos | Acertos com 0,6 |
+|---|---|---|---|
+| `text-embedding-3-small` (OpenAI) | 0,611 a 0,860 | 0,306 a 0,412 | 18/18 |
+
+O valor inicial era 0,75, que rejeitaria sete das dez paráfrases legítimas. Baixei para 0,6, que fica no intervalo vazio entre os dois grupos. A folga do lado dos fortes é pequena (0,011): o meio do intervalo, 0,51, daria margem parecida para os dois lados.
+
+O limiar depende do modelo de embedding. Com os embeddings do Gemini a escala muda: quando a demo usava o Gemini, o limiar 0,6 qualificou "Só estou pesquisando preços". Por isso a demo passou a usar os embeddings da OpenAI, medidos acima. Ao trocar de modelo ou de dimensão, meça de novo:
+
+```bash
+npm run eval:threshold                              # usa o .env
+ENV_FILE=.env.gemini.local npm run eval:threshold   # outro provedor, em outro arquivo
+```
+
+O script calcula a similaridade de cosseno com o motivo forte mais próximo, a mesma conta que o Pinecone faz, então precisa só da chave do provedor de embeddings.
 
 ## Como rodar localmente
 
@@ -348,7 +361,7 @@ Ao mudar essa lista, o próximo seed regrava o índice sozinho.
 ## Testes
 
 ```bash
-npm test              # 171 testes unitários e de integração
+npm test              # 177 testes unitários e de integração
 npm run test:cov      # mesmos testes, com cobertura mínima de 85%
 npm run test:e2e      # 6 testes e2e da camada HTTP
 npm run lint && npm run format:check
@@ -374,7 +387,7 @@ src/
 ├── services/                   # Persistência, sessão, limites de uso, RAG e seed do Pinecone
 ├── core/                       # Prisma, validação de ambiente, configuração do LLM, erros dos provedores
 ├── health/                     # Health check
-├── scripts/                    # seed-pinecone (entrypoint, npm run seed:pinecone ou build na Vercel)
+├── scripts/                    # seed-pinecone (entrypoint, npm run seed:pinecone ou build na Vercel) e avaliação do limiar
 └── main.ts                     # Boot; serve frontend/ quando a pasta existe
 
 prisma/                         # Schema e migrations
