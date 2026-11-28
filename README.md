@@ -310,9 +310,10 @@ A demonstração roda no plano gratuito da Vercel como uma Vercel Function NestJ
    vercel env pull .env.production.local --environment=production
    DATABASE_URL="<valor de DATABASE_URL_UNPOOLED>" npx prisma migrate deploy
    ```
-3. Cadastre as variáveis (`vercel env add NOME production`): `LLM_API_KEY`, `PINECONE_API_KEY`, `PINECONE_INDEX_NAME`, `PINECONE_ENVIRONMENT=aws-us-east-1` (o plano Starter do Pinecone só cria índices serverless na AWS us-east-1), `DEMO_MODE=1` e, para o Gemini, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_EMBEDDING_MODEL` e `EMBEDDING_DIMENSIONS`.
-4. Popule o Pinecone. Na Vercel não há entrypoint: rode `npm run seed:pinecone` localmente com as variáveis de produção num `.env` (ignorado pelo git), ou defina `SEED_PINECONE_ON_BUILD=1` para o seed rodar no build.
-5. `vercel deploy --prod`.
+3. Cadastre as variáveis (`vercel env add NOME production`): `LLM_API_KEY`, `PINECONE_API_KEY`, `PINECONE_INDEX_NAME`, `PINECONE_ENVIRONMENT=aws-us-east-1` (o plano Starter do Pinecone só cria índices serverless na AWS us-east-1), `DEMO_MODE=1` e, para o Gemini, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_EMBEDDING_MODEL` e `EMBEDDING_DIMENSIONS`. Com o Gemini, meça o limiar com `npm run eval:threshold` e defina `RAG_QUALIFIED_SCORE_THRESHOLD`: o padrão 0,51 foi calibrado para os embeddings da OpenAI e, com o Gemini, deixa passar motivos fracos.
+4. Popule o Pinecone. Na Vercel não há entrypoint. O caminho mais simples é definir `SEED_PINECONE_ON_BUILD=1`, para o seed rodar no build. Rodar `npm run seed:pinecone` localmente também funciona, mas exige as chaves no seu `.env`: variáveis marcadas como sensíveis na Vercel não voltam no `vercel env pull`.
+5. Publique. Para conferir antes, use `vercel deploy --prod --skip-domain`, teste a URL gerada e promova com `vercel promote <url>`. Sem essa conferência, basta `vercel deploy --prod`.
+6. Deploy automático (opcional): ligue o projeto ao repositório com `vercel git connect` ou em **Settings → Git** no painel. A partir daí, cada merge no `main` publica em produção. O build não aplica migrations: quando um PR trouxer migration nova, aplique-a na Neon (passo 2) **antes** do merge.
 
 Roteiro de teste da conversa completa (troque `URL` pela URL do deploy):
 
