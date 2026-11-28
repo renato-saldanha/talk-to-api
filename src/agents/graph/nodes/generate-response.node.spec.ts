@@ -374,4 +374,47 @@ describe("generateResponseNode", () => {
       status: 401,
     });
   });
+
+  describe("age rule", () => {
+    const base: ConversationState = {
+      phoneNumber: "5511999999999",
+      messages: [{ role: "user", content: "Nasci em 15/03/1990" }],
+      name: "Maria",
+      age: 36,
+      purchaseReason: "Quero sair do aluguel",
+      qualified: null,
+      funnelStep: FunnelStep.collect_purchase_reason,
+    };
+
+    beforeEach(() => {
+      jest.spyOn(mockLLM, "invoke").mockResolvedValue({ content: "ok" } as any);
+    });
+
+    it.each([
+      FunnelStep.collect_purchase_reason,
+      FunnelStep.qualified,
+      FunnelStep.rejected,
+    ])(
+      "tells the model to use the stored age at %s, without recalculating",
+      async (funnelStep) => {
+        await generateResponseNode({ ...base, funnelStep });
+
+        const prompt = (mockLLM.invoke as jest.Mock).mock.calls[0][0];
+        expect(prompt).toContain("use exatamente 36 anos");
+        expect(prompt).toContain("não recalcule");
+        expect(prompt).toMatch(/hoje é \d{4}-\d{2}-\d{2}/);
+      },
+    );
+
+    it("leaves the rule out while the age is still unknown", async () => {
+      await generateResponseNode({
+        ...base,
+        age: null,
+        funnelStep: FunnelStep.collect_age,
+      });
+
+      const prompt = (mockLLM.invoke as jest.Mock).mock.calls[0][0];
+      expect(prompt).not.toContain("use exatamente");
+    });
+  });
 });
