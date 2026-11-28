@@ -14,6 +14,9 @@
 - Clientes Pinecone e de embeddings são criados sob demanda, e na Vercel a aplicação sobe sem as chaves dos provedores.
 - Erros de chave/cota dos provedores deixam de ser engolidos (antes viravam resposta genérica ou lead rejeitado).
 
+### Fixed
+- Mensagem para conversa expirada responde `410` e para conversa encerrada (`qualified`/`rejected`) responde `409`, com mensagem em português. Antes as duas respondiam `500`.
+
 ## [1.0.3] - 2026-01-29
 
 ### Added

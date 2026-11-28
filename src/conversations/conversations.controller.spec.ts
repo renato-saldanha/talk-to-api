@@ -1,7 +1,12 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { ConversationsController } from "./conversations.controller";
 import { ConversationsService } from "./conversations.service";
-import { HttpException, HttpStatus } from "@nestjs/common";
+import {
+  ConflictException,
+  GoneException,
+  HttpException,
+  HttpStatus,
+} from "@nestjs/common";
 import { Status, FunnelStep } from "@prisma/client";
 import { MessageProtectionGuard } from "./message-protection.guard";
 
@@ -110,6 +115,20 @@ describe("ConversationsController", () => {
       controller.createMessage("5511999999999", { content: "Oi" }),
     ).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
   });
+
+  it.each([
+    [new ConflictException("encerrada"), HttpStatus.CONFLICT],
+    [new GoneException("expirou"), HttpStatus.GONE],
+  ])(
+    "should pass conversation state errors through (%s)",
+    async (error, expected) => {
+      jest.spyOn(service, "processMessage").mockRejectedValue(error);
+
+      await expect(
+        controller.createMessage("5511999999999", { content: "Oi" }),
+      ).rejects.toMatchObject({ status: expected });
+    },
+  );
 
   it("should map provider auth errors to 503", async () => {
     jest

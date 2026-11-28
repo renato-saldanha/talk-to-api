@@ -1,5 +1,10 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { ConversationsService } from "./conversations.service";
+import { HttpStatus } from "@nestjs/common";
+import {
+  ConversationsService,
+  MSG_CONVERSATION_EXPIRED,
+  MSG_CONVERSATION_FINISHED,
+} from "./conversations.service";
 import { ConversationService } from "../services/conversation.service";
 import { LangGraphAgentService } from "../agents/langgraph-agent.service";
 import { Status, FunnelStep } from "@prisma/client";
@@ -97,7 +102,7 @@ describe("ConversationsService", () => {
     expect(result.conversation.phoneNumber).toBe("5511999999999");
   });
 
-  it("should throw error for expired conversation", async () => {
+  it("should reject an expired conversation with 410 without saving the message", async () => {
     const expiredConversation = { ...mockConversation, status: Status.expired };
 
     jest
@@ -106,7 +111,11 @@ describe("ConversationsService", () => {
 
     await expect(
       service.processMessage("5511999999999", "Hello"),
-    ).rejects.toThrow("Conversation has expired");
+    ).rejects.toMatchObject({
+      status: HttpStatus.GONE,
+      message: MSG_CONVERSATION_EXPIRED,
+    });
+    expect(conversationService.createMessage).not.toHaveBeenCalled();
   });
 
   it("should verify expiration after 15 minutes", async () => {
@@ -123,23 +132,25 @@ describe("ConversationsService", () => {
 
     await expect(
       service.processMessage("5511999999999", "Hello"),
-    ).rejects.toThrow("Conversation has expired");
+    ).rejects.toMatchObject({ status: HttpStatus.GONE });
   });
 
-  it("should throw error for finished conversation", async () => {
-    const qualifiedConversation = {
-      ...mockConversation,
-      status: Status.qualified,
-    };
+  it.each([Status.qualified, Status.rejected])(
+    "should reject a %s conversation with 409 without saving the message",
+    async (status) => {
+      jest
+        .spyOn(conversationService, "findOrCreateConversation")
+        .mockResolvedValue({ ...mockConversation, status });
 
-    jest
-      .spyOn(conversationService, "findOrCreateConversation")
-      .mockResolvedValue(qualifiedConversation);
-
-    await expect(
-      service.processMessage("5511999999999", "Hello"),
-    ).rejects.toThrow("Conversation is already finished");
-  });
+      await expect(
+        service.processMessage("5511999999999", "Hello"),
+      ).rejects.toMatchObject({
+        status: HttpStatus.CONFLICT,
+        message: MSG_CONVERSATION_FINISHED,
+      });
+      expect(conversationService.createMessage).not.toHaveBeenCalled();
+    },
+  );
 
   it("should get status", async () => {
     const status = {

@@ -1,7 +1,12 @@
-import { Injectable } from "@nestjs/common";
+import { ConflictException, GoneException, Injectable } from "@nestjs/common";
 import { ConversationService } from "../services/conversation.service";
 import { LangGraphAgentService } from "../agents/langgraph-agent.service";
 import { Status, FunnelStep } from "@prisma/client";
+
+export const MSG_CONVERSATION_EXPIRED =
+  "Esta conversa expirou por inatividade e não aceita novas mensagens.";
+export const MSG_CONVERSATION_FINISHED =
+  "Esta conversa já foi encerrada e não aceita novas mensagens.";
 
 @Injectable()
 export class ConversationsService {
@@ -14,15 +19,17 @@ export class ConversationsService {
     const conversation =
       await this.conversationService.findOrCreateConversation(phoneNumber);
 
+    // Estado da conversa, não falha do servidor: 410 e 409 chegam ao cliente
+    // como estão, porque o controller repassa qualquer HttpException.
     if (conversation.status === Status.expired) {
-      throw new Error("Conversation has expired");
+      throw new GoneException(MSG_CONVERSATION_EXPIRED);
     }
 
     if (
       conversation.status === Status.qualified ||
       conversation.status === Status.rejected
     ) {
-      throw new Error("Conversation is already finished");
+      throw new ConflictException(MSG_CONVERSATION_FINISHED);
     }
 
     await this.conversationService.createMessage(

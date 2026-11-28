@@ -58,7 +58,7 @@ O ponto central foi decidir o que fica com o modelo de linguagem e o que fica co
 - **Limites de uso sem estado em memória.** Na Vercel, as instâncias não compartilham memória. Os contadores ficam na tabela `usage_counters` do PostgreSQL e são incrementados de forma atômica (`INSERT ... ON CONFLICT ... RETURNING`). Os limites por IP são checados antes do global, para que requisições bloqueadas não consumam a cota de todos, e o IP é gravado como hash SHA-256, não em texto.
 - **Seed do Pinecone idempotente e autocorretivo.** O seed cria o índice se ele não existir (dimensão de `EMBEDDING_DIMENSIONS`, cosseno, serverless), compara os motivos gravados com a lista do código, regrava só se houver diferença e apaga os que sobraram quando a lista encolhe. Um índice existente com dimensão incompatível interrompe o seed com a causa explícita no log.
 - **Sobe com um comando.** Com Docker, o `entrypoint.sh` espera o PostgreSQL, valida as variáveis, aplica as migrations (com retry), popula o Pinecone e inicia a API. Na Vercel, a aplicação sobe mesmo sem as chaves dos provedores: `GET /health` responde e a rota de mensagens devolve `503` explicando o que falta.
-- **Testes e CI/CD.** 168 testes unitários e de integração e 5 testes e2e (Jest + Supertest), com cobertura de 95% das linhas e 91% dos branches. O GitHub Actions roda lint, Prettier, build e testes a cada push. Na `main`, o CD publica a imagem Docker no GitHub Container Registry.
+- **Testes e CI/CD.** 171 testes unitários e de integração e 6 testes e2e (Jest + Supertest), com cobertura de 95% das linhas e 91% dos branches. O GitHub Actions roda lint, Prettier, build e testes a cada push. Na `main`, o CD publica a imagem Docker no GitHub Container Registry.
 
 ## Stack
 
@@ -109,6 +109,7 @@ POST /conversations/:phoneNumber/messages
   → ConversationsController
     → ConversationsService.processMessage()
       → ConversationService.findOrCreateConversation()   cria a conversa ou marca como expirada
+      → recusa conversa expirada (410) ou encerrada (409)
       → grava a mensagem do lead e carrega o histórico
       → LangGraphAgentService.processMessage()           roda o grafo
       → atualiza variáveis, etapa e status               qualified e rejected encerram a conversa
@@ -200,9 +201,10 @@ Processa uma mensagem do lead e devolve a resposta do agente.
 | Código | Quando |
 |---|---|
 | `400` | Body inválido ou mensagem com mais de 500 caracteres |
+| `409` | Conversa já encerrada (`qualified` ou `rejected`) |
+| `410` | Conversa expirada por inatividade |
 | `429` | Cota do provedor de IA esgotada ou, com `DEMO_MODE=1`, limite por IP atingido |
 | `503` | Chave de um provedor ausente ou inválida ou, com `DEMO_MODE=1`, limite diário global atingido |
-| `500` | Conversa expirada ou já encerrada (veja [Limitações](#limitações-conhecidas-e-próximos-passos)) |
 
 #### `GET /conversations/:phoneNumber/status`
 
@@ -346,13 +348,13 @@ Ao mudar essa lista, o próximo seed regrava o índice sozinho.
 ## Testes
 
 ```bash
-npm test              # 168 testes unitários e de integração
+npm test              # 171 testes unitários e de integração
 npm run test:cov      # mesmos testes, com cobertura mínima de 85%
-npm run test:e2e      # 5 testes e2e da camada HTTP
+npm run test:e2e      # 6 testes e2e da camada HTTP
 npm run lint && npm run format:check
 ```
 
-Nenhum teste chama a OpenAI, o Gemini ou o Pinecone: os clientes externos são mockados. Os testes cobrem cada nó do grafo, o grafo completo com o RAG aprovando e falhando, a tradução de erros dos provedores, os limites do modo demonstração, o seed do Pinecone (índice desatualizado, lista que encolheu, dimensão incompatível), a validação de ambiente, o `entrypoint.sh` e as migrations. Os testes e2e sobem o módulo NestJS completo com os serviços mockados e verificam validação de entrada (400) e o formato das respostas.
+Nenhum teste chama a OpenAI, o Gemini ou o Pinecone: os clientes externos são mockados. Os testes cobrem cada nó do grafo, o grafo completo com o RAG aprovando e falhando, a tradução de erros dos provedores, os limites do modo demonstração, o seed do Pinecone (índice desatualizado, lista que encolheu, dimensão incompatível), a validação de ambiente, o `entrypoint.sh` e as migrations. Os testes e2e sobem o módulo NestJS completo com os serviços mockados e verificam validação de entrada (400), conversa encerrada (409) e o formato das respostas.
 
 Cobertura atual: 94,9% das linhas, 93,8% dos statements, 91,1% dos branches e 100% das funções.
 
@@ -388,7 +390,6 @@ vercel.json                     # Deploy da API como Vercel Function
 
 - **Ainda não há integração real com o WhatsApp.** A API recebe cada mensagem por REST, identificada pelo telefone, e a interface de teste faz o papel do WhatsApp. O próximo passo é um webhook da WhatsApp Cloud API chamando o mesmo serviço.
 - **Uma conversa encerrada não recomeça.** O telefone é único na tabela de conversas, e depois de `qualified`, `rejected` ou `expired` novas mensagens são recusadas. A interface contorna gerando outro número. O certo seria abrir uma nova conversa para o mesmo número.
-- **Erros de regra respondem HTTP 500.** Mandar mensagem para uma conversa expirada ou encerrada devolve 500 com a descrição do erro. O correto seria 409 ou 410.
 - **A idade é coletada, mas não entra na decisão.** Hoje só o motivo qualifica. O passo natural é calcular o prazo máximo do financiamento a partir da idade e repassar ao especialista.
 - **A qualificação compara com apenas cinco exemplos.** A busca usa o vizinho mais próximo (`topK: 1`). Um motivo legítimo que não se pareça com nenhum dos cinco fica abaixo do limiar. Ampliar a lista ou cadastrar também exemplos de motivos fracos deixaria a classificação mais robusta.
 - **Os limites de uso são aproximados e não há autenticação.** Os limites só valem com `DEMO_MODE=1`. O global conta mensagens, não chamadas ao provedor (cada mensagem faz duas chamadas de chat e, quando chega o motivo, uma de embeddings). O dia é contado em UTC, enquanto a cota do Gemini zera à meia-noite do Pacífico.
