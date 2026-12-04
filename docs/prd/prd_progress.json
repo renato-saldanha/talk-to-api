@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "prd_path": "docs/prd/protecao-contra-abuso.md",
+  "generated_at": "2026-12-04T18:25:34Z",
+  "features": {
+    "F01": {
+      "name": "Classificação de mensagens ruins no código",
+      "priority": 1,
+      "wave": 1,
+      "dependencies": [],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-04T18:25:34Z",
+      "completed_at": null
+    },
+    "F02": {
+      "name": "Sequência de mensagens ruins e encerramento por abuso",
+      "priority": 1,
+      "wave": 2,
+      "dependencies": ["F01"],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-04T18:25:34Z",
+      "completed_at": null
+    },
+    "F03": {
+      "name": "Detecção de texto sem sentido na análise",
+      "priority": 2,
+      "wave": 3,
+      "dependencies": ["F02"],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-04T18:25:34Z",
+      "completed_at": null
+    },
+    "F04": {
+      "name": "Strikes por IP e bloqueio de 7 dias",
+      "priority": 1,
+      "wave": 3,
+      "dependencies": ["F02"],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-04T18:25:34Z",
+      "completed_at": null
+    },
+    "F05": {
+      "name": "Encerramento e bloqueio na interface de teste",
+      "priority": 1,
+      "wave": 4,
+      "dependencies": ["F02", "F04"],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-04T18:25:34Z",
+      "completed_at": null
+    },
+    "F06": {
+      "name": "Bloqueio visível ao recarregar a página",
+      "priority": 2,
+      "wave": 5,
+      "dependencies": ["F04", "F05"],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-04T18:25:34Z",
+      "completed_at": null
+    }
+  }
+}
