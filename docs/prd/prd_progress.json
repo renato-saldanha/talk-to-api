@@ -8,13 +8,13 @@
       "priority": 1,
       "wave": 1,
       "dependencies": [],
-      "status": "pending",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-04T18:25:34Z",
-      "completed_at": null
+      "report_path": "docs/F01-classificacao-de-mensagens-ruins-no-codigo/eval-report-2026-12-04T20-23-56Z.md",
+      "started_at": "2026-12-04T20:15:10Z",
+      "updated_at": "2026-12-04T20:26:30Z",
+      "completed_at": "2026-12-04T20:26:30Z"
     },
     "F02": {
       "name": "Sequência de mensagens ruins e encerramento por abuso",
