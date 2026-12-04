@@ -19,3 +19,6 @@ coverage
 # Logs and OS
 *.log
 .DS_Store
+
+# Worktrees das ondas paralelas
+.claude/worktrees/
