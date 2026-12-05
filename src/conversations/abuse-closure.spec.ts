@@ -43,6 +43,13 @@ describe("abuse-closure", () => {
       },
     );
 
+    // Inteiro acima do maior inteiro seguro perde precisão e deixaria o limite
+    // tão alto que nenhuma conversa encerraria: cai no padrão (Regra 3).
+    it("falls back to 3 for an integer above the safe integer range", () => {
+      process.env.ABUSE_BAD_STREAK = "99999999999999999999";
+      expect(getAbuseBadStreakLimit()).toBe(3);
+    });
+
     it("reads the variable on every call", () => {
       process.env.ABUSE_BAD_STREAK = "5";
       expect(getAbuseBadStreakLimit()).toBe(5);
