@@ -21,13 +21,13 @@
       "priority": 1,
       "wave": 2,
       "dependencies": ["F01"],
-      "status": "pending",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-04T18:25:34Z",
-      "completed_at": null
+      "report_path": "docs/F02-sequencia-de-mensagens-ruins-e-encerramento-por-abuso/eval-report-2026-12-05T03-15-55Z.md",
+      "started_at": "2026-12-05T00:45:56Z",
+      "updated_at": "2026-12-05T03:24:57Z",
+      "completed_at": "2026-12-05T03:24:57Z"
     },
     "F03": {
       "name": "Detecção de texto sem sentido na análise",

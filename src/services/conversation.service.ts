@@ -48,6 +48,9 @@ export class ConversationService {
       age?: number;
       purchaseReason?: string;
       qualified?: boolean;
+      // Número grava o valor; `{ increment }` vira `SET badStreak = badStreak + n`
+      // no banco, atômico entre turnos simultâneos (Regra 3).
+      badStreak?: number | { increment: number };
     },
   ) {
     return this.prisma.conversation.update({
@@ -56,6 +59,44 @@ export class ConversationService {
         ...data,
         lastActivity: new Date(),
       },
+    });
+  }
+
+  /**
+   * Encerra a conversa por abuso numa transação (Regra 3, dados.md): status,
+   * sequência final, `finishedAt`/`lastActivity` com o mesmo instante e a
+   * despedida no histórico. A condição `status = active` evita duas despedidas
+   * quando duas mensagens simultâneas completam a sequência; nesse caso devolve
+   * `false` sem gravar nada. A despedida chega por parâmetro porque `services`
+   * não depende de `conversations` (arquitetura.md).
+   */
+  async closeForAbuse(
+    conversationId: string,
+    streak: number,
+    finishedAt: Date,
+    farewell: string,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.conversation.updateMany({
+        where: { id: conversationId, status: Status.active },
+        data: {
+          status: Status.abuse,
+          badStreak: streak,
+          finishedAt,
+          lastActivity: finishedAt,
+        },
+      });
+      if (count === 0) {
+        return false;
+      }
+      await tx.message.create({
+        data: {
+          conversationId,
+          role: "assistant",
+          content: farewell,
+        },
+      });
+      return true;
     });
   }
 

@@ -180,7 +180,9 @@ const STATUS_PT = {
     active: 'Ativa',
     expired: 'Expirada',
     qualified: 'Qualificada',
-    rejected: 'Rejeitada'
+    rejected: 'Rejeitada',
+    // Texto do PRD §5 (F05); trava do envio e estilo próprio ficam com a F05.
+    abuse: 'Encerrada por abuso'
 };
 
 const STAGE_PT = {

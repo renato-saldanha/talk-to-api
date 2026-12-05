@@ -87,3 +87,30 @@ describe("Prisma Migrations", () => {
     }
   });
 });
+
+describe("Migration F02 (abuse)", () => {
+  it("adds the abuse status and the bad streak counter", () => {
+    const sql = fs.readFileSync(
+      path.join(
+        process.cwd(),
+        "prisma",
+        "migrations",
+        "20261204000000_abuse_bad_streak",
+        "migration.sql",
+      ),
+      "utf-8",
+    );
+    expect(sql).toContain(`ALTER TYPE "Status" ADD VALUE 'abuse'`);
+    expect(sql).toContain(`ADD COLUMN "badStreak" INTEGER NOT NULL DEFAULT 0`);
+  });
+
+  it("declares abuse and badStreak in the schema", () => {
+    const schema = fs.readFileSync(
+      path.join(process.cwd(), "prisma", "schema.prisma"),
+      "utf-8",
+    );
+    const statusEnum = /enum Status \{([^}]*)\}/.exec(schema)?.[1] ?? "";
+    expect(statusEnum.split(/\s+/)).toContain("abuse");
+    expect(schema).toMatch(/badStreak\s+Int\s+@default\(0\)/);
+  });
+});

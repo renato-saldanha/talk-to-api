@@ -49,7 +49,8 @@ O ponto central foi decidir o que fica com o modelo de linguagem e o que fica co
 - Aceita a data de nascimento no lugar da idade e calcula a idade a partir dela
 - Responde perguntas do lead no meio do funil ("por que você precisa da minha idade?") antes de pedir o dado de novo, sem repetir cumprimentos
 - Qualifica pelo motivo da compra, comparando o significado do texto com uma lista de motivos fortes
-- Sessão expira após 15 minutos sem atividade. Conversas qualificadas, rejeitadas ou expiradas não aceitam novas mensagens
+- Encerra a conversa por abuso quando o lead manda 3 mensagens ruins seguidas na mesma etapa (repetição ou mensagem sem letras nem números), com uma despedida fixa e sem chamar o LLM no turno que encerra
+- Sessão expira após 15 minutos sem atividade. Conversas qualificadas, rejeitadas, expiradas ou encerradas por abuso não aceitam novas mensagens
 - Histórico completo de mensagens e variáveis coletadas no PostgreSQL
 
 **API e operação**
@@ -67,7 +68,7 @@ O ponto central foi decidir o que fica com o modelo de linguagem e o que fica co
 - **Limites de uso sem estado em memória.** Na Vercel, as instâncias não compartilham memória. Os contadores ficam na tabela `usage_counters` do PostgreSQL e são incrementados de forma atômica (`INSERT ... ON CONFLICT ... RETURNING`). Os limites por IP são checados antes do global, para que requisições bloqueadas não consumam a cota de todos, e o IP é gravado como hash SHA-256, não em texto.
 - **Seed do Pinecone idempotente e autocorretivo.** O seed cria o índice se ele não existir (dimensão de `EMBEDDING_DIMENSIONS`, cosseno, serverless), compara os motivos gravados com a lista do código, regrava só se houver diferença e apaga os que sobraram quando a lista encolhe. Um índice existente com dimensão incompatível interrompe o seed com a causa explícita no log.
 - **Sobe com um comando.** Com Docker, o `entrypoint.sh` espera o PostgreSQL, valida as variáveis, aplica as migrations (com retry), popula o Pinecone e inicia a API. Na Vercel, a aplicação sobe mesmo sem as chaves dos provedores: `GET /health` responde e a rota de mensagens devolve `503` explicando o que falta.
-- **Testes e CI/CD.** 193 testes unitários e de integração e 6 testes e2e (Jest + Supertest), com cobertura de 95% das linhas e 91% dos branches. O GitHub Actions roda lint, Prettier, build e testes a cada push. Na `main`, o CD publica a imagem Docker no GitHub Container Registry.
+- **Testes e CI/CD.** 303 testes unitários e de integração (6 deles contra um PostgreSQL real) e 7 testes e2e (Jest + Supertest), com cobertura de mais de 95% das linhas e 94% dos branches. O GitHub Actions roda lint, Prettier, build e testes a cada push, com um PostgreSQL descartável para os testes de integração. Na `main`, o CD publica a imagem Docker no GitHub Container Registry.
 
 ## Stack
 
@@ -118,10 +119,11 @@ POST /conversations/:phoneNumber/messages
   → ConversationsController
     → ConversationsService.processMessage()
       → ConversationService.findOrCreateConversation()   cria a conversa ou marca como expirada
-      → recusa conversa expirada (410) ou encerrada (409)
+      → recusa conversa expirada (410) ou encerrada (409: qualified, rejected ou abuse)
       → grava a mensagem do lead e carrega o histórico
+      → classifica a mensagem (repetição, sem texto ou válida) e, se ela completa a sequência de mensagens ruins, encerra com status abuse e despedida fixa, sem chamar o agente
       → LangGraphAgentService.processMessage()           roda o grafo
-      → atualiza variáveis, etapa e status               qualified e rejected encerram a conversa
+      → atualiza variáveis, etapa, status e a sequência  qualified e rejected encerram a conversa
       → grava a resposta do agente
     ← resposta + estado atual da conversa
   ✗ erro do provedor → 429 (cota) ou 503 (chave)
@@ -170,6 +172,20 @@ ENV_FILE=.env.gemini.local npm run eval:threshold   # outro provedor, em outro a
 
 O script calcula a similaridade de cosseno com o motivo forte mais próximo, a mesma conta que o Pinecone faz, então precisa só da chave do provedor de embeddings.
 
+### Proteção contra abuso
+
+Cada mensagem custa duas chamadas de chat com o histórico inteiro, e o limite por minuto não pega quem repete devagar. No caso registrado, uma única conversa gastou 16 chamadas repetindo "35". A regra por etapa, e não por minuto, deixa o ritmo de fora.
+
+Três casos contam como mensagem ruim, decididos por [message-classifier.ts](src/conversations/message-classifier.ts) sem banco nem LLM: repetição da mensagem anterior do lead, mensagem sem letras nem números (só emoji ou símbolos) e texto sem sentido (este último ainda não é detectado). Mensagem fora do assunto, ofensa ou pergunta parecida mas não idêntica não conta. A mensagem anterior de referência é a última do lead que tem letra ou número, então "35", "😀", "35" encerra do mesmo jeito que três "35".
+
+- **A sequência conta só mensagens ruins seguidas.** Cada mensagem ruim soma 1; uma mensagem válida ou uma etapa do funil que avançou no turno zera. A sequência fica na coluna `badStreak` da conversa, com incremento atômico no banco, porque na Vercel as instâncias não compartilham memória.
+- **A 3ª mensagem ruim seguida encerra a conversa** (`ABUSE_BAD_STREAK`, padrão 3). A decisão é do código e acontece antes do agente: o turno que encerra faz 0 chamadas ao LLM. No caso registrado, são 4 chamadas de chat na fase de abuso em vez de 16.
+- **A despedida é fixa**, sem LLM. Status `abuse`, `finishedAt`, `lastActivity` e a despedida no histórico são gravados numa transação, e a resposta é `200` no formato das demais.
+- **Depois do encerramento**, nova mensagem recebe `409`, sem ser gravada e sem chamar o LLM; a inatividade não altera uma conversa `abuse`.
+- **Turno com erro não mexe na sequência.** Ela só é gravada quando o turno termina sem erro. Falha do banco ao encerrar responde `500` sem chamar o LLM, e a próxima mensagem ruim encerra.
+- **O log não leva conteúdo.** Um `console.warn` por encerramento, com o id da conversa, a etapa, a regra e o tamanho da sequência.
+- A regra vale com ou sem `DEMO_MODE`.
+
 ## Como rodar localmente
 
 Pré-requisitos: Docker, uma chave da OpenAI (ou do Gemini, gratuita; veja [Usar o Gemini](#usar-o-gemini-plano-gratuito)) e uma chave do Pinecone (o plano gratuito basta).
@@ -201,7 +217,7 @@ Para ver os logs da API: `docker compose logs -f api`. Para voltar o banco ao es
 
 #### `POST /conversations/:phoneNumber/messages`
 
-Processa uma mensagem do lead e devolve a resposta do agente.
+Processa uma mensagem do lead e devolve a resposta do agente. Responde `200` em todo turno processado, inclusive no encerramento por abuso, em que `content` é a despedida fixa e `conversation.status` é `abuse`.
 
 ```json
 // requisição
@@ -223,7 +239,7 @@ Processa uma mensagem do lead e devolve a resposta do agente.
 | Código | Quando |
 |---|---|
 | `400` | Body inválido ou mensagem com mais de 500 caracteres |
-| `409` | Conversa já encerrada (`qualified` ou `rejected`) |
+| `409` | Conversa já encerrada (`qualified`, `rejected` ou `abuse`) |
 | `410` | Conversa expirada por inatividade |
 | `429` | Cota do provedor de IA esgotada ou, com `DEMO_MODE=1`, limite por IP atingido |
 | `503` | Chave de um provedor ausente ou inválida ou, com `DEMO_MODE=1`, limite diário global atingido |
@@ -274,6 +290,7 @@ Todas estão em [.env.example](.env.example). Com Docker Compose, só `LLM_API_K
 | `SEED_PINECONE_ON_BUILD` | `1` roda o seed durante o build na Vercel |
 | `DEMO_MODE` | `1` liga os limites de uso da demonstração pública |
 | `RATE_LIMIT_IP_PER_MINUTE` / `RATE_LIMIT_IP_PER_DAY` / `RATE_LIMIT_DAILY_TOTAL` | Limites do modo demonstração. Padrões `6`, `60` e `300` |
+| `ABUSE_BAD_STREAK` | Mensagens ruins seguidas que encerram a conversa por abuso. Padrão `3`; valor não inteiro ou menor que 1 cai no padrão. Vale com ou sem `DEMO_MODE` |
 | `FRONTEND_URL` | Origem liberada no CORS. Padrão `http://localhost:3000` |
 | `PORT` | Porta da API. Padrão `8000` |
 
@@ -356,7 +373,7 @@ npm run start:dev
 | `qualified` | Oferece a simulação gratuita | Score ≥ 0,51. A conversa é encerrada |
 | `rejected` | Oferece conteúdo sobre financiamento | Score < 0,51. A conversa é encerrada |
 
-O status da conversa vai de `active` para `qualified`, `rejected` ou `expired`. A expiração é verificada sempre que a conversa é acessada, comparando `lastActivity` com `SESSION_EXPIRY_MINUTES`.
+O status da conversa vai de `active` para `qualified`, `rejected`, `expired` ou `abuse` (encerrada por mensagens ruins seguidas, com a etapa em que estava preservada). A expiração é verificada sempre que a conversa é acessada, comparando `lastActivity` com `SESSION_EXPIRY_MINUTES`.
 
 **Motivos fortes cadastrados** (em [pinecone-seed.service.ts](src/services/pinecone-seed.service.ts)):
 
@@ -371,17 +388,27 @@ Ao mudar essa lista, o próximo seed regrava o índice sozinho.
 ## Testes
 
 ```bash
-npm test              # 193 testes unitários e de integração
+npm test              # 303 testes unitários e de integração (6 pulam sem TEST_DATABASE_URL)
 npm run test:cov      # mesmos testes, com cobertura mínima de 85%
-npm run test:e2e      # 6 testes e2e da camada HTTP
+npm run test:e2e      # 7 testes e2e da camada HTTP
 npm run lint && npm run format:check
 ```
 
 Nenhum teste chama a OpenAI, o Gemini ou o Pinecone: os clientes externos são mockados. Os testes cobrem cada nó do grafo, o grafo completo com o RAG aprovando e falhando, a tradução de erros dos provedores, os limites do modo demonstração, o seed do Pinecone (índice desatualizado, lista que encolheu, dimensão incompatível), a validação de ambiente, o `entrypoint.sh` e as migrations. Os testes e2e sobem o módulo NestJS completo com os serviços mockados e verificam validação de entrada (400), conversa encerrada (409) e o formato das respostas.
 
-Cobertura atual: 95,2% das linhas, 94,1% dos statements, 91,9% dos branches e 100% das funções.
+O encerramento por abuso tem ainda um teste de classe ([abuse-sequence.class.spec.ts](src/conversations/abuse-sequence.class.spec.ts)): um lote de conversas gerado com semente fixa, com entradas hostis (grafias diferentes da mesma mensagem, emoji, dígitos de outros alfabetos, caracteres invisíveis), é comparado a um modelo de referência escrito a partir do PRD, e a mesma bateria precisa reprovar o serviço com a guarda desligada e com o limite deslocado em 1.
 
-O CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda lint, Prettier, build, testes unitários e e2e em pushes e pull requests para a `main`. O CD ([.github/workflows/cd.yml](.github/workflows/cd.yml)) gera a imagem Docker e publica no `ghcr.io` a cada push na `main` e a cada tag `v*`.
+Os testes de integração com banco ([conversations.db.integration.spec.ts](test/integration/conversations.db.integration.spec.ts)) rodam contra um PostgreSQL real a transação do encerramento, o encerramento único quando duas mensagens simultâneas completam a sequência e o incremento atômico. Eles só rodam com `TEST_DATABASE_URL`; sem ela, são pulados e o motivo aparece na saída. O teste aplica as migrations sozinho, aceita só banco local (`localhost` ou `127.0.0.1`) e apaga apenas as conversas que criou. Para rodá-los localmente:
+
+```bash
+docker run -d --rm --name talk-to-api-test-pg -e POSTGRES_USER=user -e POSTGRES_PASSWORD=password \n  -e POSTGRES_DB=talk_to_api_test -p 55433:5432 postgres:16-alpine
+TEST_DATABASE_URL=postgresql://user:password@localhost:55433/talk_to_api_test npm test
+docker stop talk-to-api-test-pg
+```
+
+Cobertura atual (sem `TEST_DATABASE_URL`): 95,7% das linhas, 94,8% dos statements, 94,0% dos branches e 100% das funções.
+
+O CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda lint, Prettier, build, testes unitários e de integração (com um PostgreSQL 16 descartável) e e2e em pushes e pull requests para a `main`. O CD ([.github/workflows/cd.yml](.github/workflows/cd.yml)) gera a imagem Docker e publica no `ghcr.io` a cada push na `main` e a cada tag `v*`.
 
 ## Estrutura do projeto
 
@@ -401,7 +428,7 @@ src/
 └── main.ts                     # Boot; serve frontend/ quando a pasta existe
 
 prisma/                         # Schema e migrations
-test/                           # e2e e integração do entrypoint
+test/                           # e2e e integração (entrypoint e PostgreSQL real)
 frontend/                       # Interface de teste (HTML, CSS, JS)
 nginx/                          # Configuração do nginx que serve a interface no Docker
 entrypoint.sh                   # Espera o banco, migra, faz o seed e sobe a API
@@ -412,9 +439,12 @@ vercel.json                     # Deploy da API como Vercel Function
 ## Limitações conhecidas e próximos passos
 
 - **Ainda não há integração real com o WhatsApp.** A API recebe cada mensagem por REST, identificada pelo telefone, e a interface de teste faz o papel do WhatsApp. O próximo passo é um webhook da WhatsApp Cloud API chamando o mesmo serviço.
-- **Uma conversa encerrada não recomeça.** O telefone é único na tabela de conversas, e depois de `qualified`, `rejected` ou `expired` novas mensagens são recusadas. A interface contorna gerando outro número. O certo seria abrir uma nova conversa para o mesmo número.
+- **Uma conversa encerrada não recomeça.** O telefone é único na tabela de conversas, e depois de `qualified`, `rejected`, `expired` ou `abuse` novas mensagens são recusadas. A interface contorna gerando outro número. O certo seria abrir uma nova conversa para o mesmo número.
 - **A idade é coletada, mas não entra na decisão.** Hoje só o motivo qualifica. O passo natural é calcular o prazo máximo do financiamento a partir da idade e repassar ao especialista.
 - **A qualificação compara com apenas cinco exemplos.** A busca usa o vizinho mais próximo (`topK: 1`). Um motivo legítimo que não se pareça com nenhum dos cinco fica abaixo do limiar. Ampliar a lista ou cadastrar também exemplos de motivos fracos deixaria a classificação mais robusta.
+- **O encerramento por abuso só conta mensagens ruins seguidas na mesma etapa.** Quem alterna mensagens válidas e ruins nunca atinge o limite, e as mensagens ruins não somam entre etapas. A interface de teste mostra "Encerrada por abuso", mas ainda não trava o envio, e o envio seguinte recebe o `409` com "Erro:".
+- **Duas mensagens ruins simultâneas podem passar do limite sem encerrar.** A decisão de encerrar usa a sequência lida no início do turno. Com a sequência em 1 e duas mensagens ruins chegando ao mesmo tempo, as duas vão ao agente e a sequência chega a 3 sem encerrar; a próxima mensagem ruim encerra. Nenhuma mensagem ruim se perde, porque o incremento é atômico, que é o que o PRD exige (`docs/F02-sequencia-de-mensagens-ruins-e-encerramento-por-abuso/spec.md §Assumptions`).
+- **Reenviar depois de uma falha do provedor conta como repetição.** A mensagem do lead é gravada antes de o agente rodar. Se o turno falha (`429` ou `503` do provedor, ou `500`), a sequência não muda, mas o reenvio do mesmo texto conta como repetição da mensagem que falhou. Um reenvio sozinho não encerra a conversa.
 - **Os limites de uso são aproximados e não há autenticação.** Os limites só valem com `DEMO_MODE=1`. O global conta mensagens, não chamadas ao provedor (cada mensagem faz duas chamadas de chat e, quando chega o motivo, uma de embeddings). O dia é contado em UTC, enquanto a cota do Gemini zera à meia-noite do Pacífico.
 
 ## Documentação
