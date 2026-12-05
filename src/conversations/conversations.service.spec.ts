@@ -728,6 +728,31 @@ describe("ConversationsService", () => {
       );
     });
 
+    it("does not log the listener error, which could carry message content", async () => {
+      setup({
+        leadMessages: [
+          "Renato",
+          "Ainda estou pensando",
+          "Ainda estou pensando",
+        ],
+        badStreak: 2,
+      });
+      const onAbuseClosed = jest
+        .fn()
+        .mockRejectedValue(new Error("Ainda estou pensando"));
+
+      await service.processMessage("5511999999999", "Ainda estou pensando", {
+        onAbuseClosed,
+      });
+
+      const logged = JSON.stringify([
+        ...warnSpy.mock.calls,
+        ...errorSpy.mock.calls,
+      ]);
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(logged).not.toContain("Ainda estou pensando");
+    });
+
     it("keeps the closure when the listener throws synchronously", async () => {
       setup({ leadMessages: ["Renato", "35", "35", "35"], badStreak: 2 });
       const onAbuseClosed = jest.fn(() => {
