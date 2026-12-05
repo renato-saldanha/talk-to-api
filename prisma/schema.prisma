@@ -21,6 +21,8 @@ model Conversation {
   birthDate      DateTime?
   purchaseReason String?
   qualified      Boolean?
+  /// Mensagens ruins seguidas do lead na etapa atual (PRD §6 F02).
+  badStreak      Int        @default(0)
   messages       Message[]
 
   @@map("conversations")
@@ -31,6 +33,7 @@ enum Status {
   expired
   qualified
   rejected
+  abuse
 }
 
 enum FunnelStep {

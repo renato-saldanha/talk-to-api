@@ -27,6 +27,7 @@ describe("ConversationsService", () => {
     birthDate: null,
     purchaseReason: null,
     qualified: null,
+    badStreak: 0,
   };
 
   beforeEach(async () => {
