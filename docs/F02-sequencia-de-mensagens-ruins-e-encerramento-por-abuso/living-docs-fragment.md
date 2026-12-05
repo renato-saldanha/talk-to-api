@@ -2,7 +2,7 @@
 
 ## Diário
 
-nada
+Ciclos de correção: 0; avaliação final: fail (apenas itens living-doc) — 33 PASS · 2 FAIL · 0 BLOCKED · 0 MANUAL · 0 SKIPPED (eval-report-2026-12-05T01-14-40Z.md); os 2 FAIL são DOC-DOCUMENTACAO-01 e DOC-DOCUMENTACAO-02, que passam na consolidação deste fragmento
 
 ## README
 
@@ -157,5 +157,5 @@ nada
 ## Progresso
 
 ```json
-{"status": "implemented", "failure_reason": null}
+{"status": "implemented", "failure_reason": "living-doc items wait for the wave's consolidation: DOC-DOCUMENTACAO-01, DOC-DOCUMENTACAO-02", "cycles": 0, "report_path": "docs/F02-sequencia-de-mensagens-ruins-e-encerramento-por-abuso/eval-report-2026-12-05T01-14-40Z.md", "completed_at": null}
 ```
