@@ -766,6 +766,60 @@ describe("ConversationsService", () => {
       expect(result.conversation.status).toBe(Status.abuse);
     });
 
+    // O destino do log falhando depois da transação confirmada (zona vermelha,
+    // requisito 3): a conversa já está `abuse` no banco, então a resposta
+    // precisa ser a despedida, não um 500.
+    it("mantém o encerramento e avisa o ouvinte quando o console.warn falha", async () => {
+      setup({ leadMessages: ["Renato", "35", "35", "35"], badStreak: 2 });
+      warnSpy.mockImplementation(() => {
+        throw new Error("destino do log indisponível");
+      });
+      const onAbuseClosed = jest.fn();
+
+      const result = await service.processMessage("5511999999999", "35", {
+        onAbuseClosed,
+      });
+
+      expect(result.content).toBe(ABUSE_FAREWELL_MESSAGE);
+      expect(result.conversation.status).toBe(Status.abuse);
+      expect(onAbuseClosed).toHaveBeenCalledTimes(1);
+    });
+
+    it("registra só o id da conversa quando o console.warn falha", async () => {
+      setup({
+        leadMessages: [
+          "Renato",
+          "Ainda estou pensando",
+          "Ainda estou pensando",
+        ],
+        badStreak: 2,
+      });
+      warnSpy.mockImplementation(() => {
+        throw new Error("Ainda estou pensando");
+      });
+
+      await service.processMessage("5511999999999", "Ainda estou pensando");
+
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy).toHaveBeenCalledWith(
+        "Falha ao registrar o encerramento por abuso conversationId=1",
+      );
+    });
+
+    it("mantém o encerramento quando o ouvinte e o console.error falham", async () => {
+      setup({ leadMessages: ["Renato", "35", "35", "35"], badStreak: 2 });
+      errorSpy.mockImplementation(() => {
+        throw new Error("destino do log indisponível");
+      });
+      const onAbuseClosed = jest.fn().mockRejectedValue(new Error("boom"));
+
+      const result = await service.processMessage("5511999999999", "35", {
+        onAbuseClosed,
+      });
+
+      expect(result.conversation.status).toBe(Status.abuse);
+    });
+
     // Cenários do README (Regra 1): visitante legítimo nunca termina em abuse.
     it.each([
       [

@@ -68,7 +68,7 @@ O ponto central foi decidir o que fica com o modelo de linguagem e o que fica co
 - **Limites de uso sem estado em memória.** Na Vercel, as instâncias não compartilham memória. Os contadores ficam na tabela `usage_counters` do PostgreSQL e são incrementados de forma atômica (`INSERT ... ON CONFLICT ... RETURNING`). Os limites por IP são checados antes do global, para que requisições bloqueadas não consumam a cota de todos, e o IP é gravado como hash SHA-256, não em texto.
 - **Seed do Pinecone idempotente e autocorretivo.** O seed cria o índice se ele não existir (dimensão de `EMBEDDING_DIMENSIONS`, cosseno, serverless), compara os motivos gravados com a lista do código, regrava só se houver diferença e apaga os que sobraram quando a lista encolhe. Um índice existente com dimensão incompatível interrompe o seed com a causa explícita no log.
 - **Sobe com um comando.** Com Docker, o `entrypoint.sh` espera o PostgreSQL, valida as variáveis, aplica as migrations (com retry), popula o Pinecone e inicia a API. Na Vercel, a aplicação sobe mesmo sem as chaves dos provedores: `GET /health` responde e a rota de mensagens devolve `503` explicando o que falta.
-- **Testes e CI/CD.** 289 testes unitários e de integração e 7 testes e2e (Jest + Supertest), com cobertura de mais de 95% das linhas e 93% dos branches. O GitHub Actions roda lint, Prettier, build e testes a cada push. Na `main`, o CD publica a imagem Docker no GitHub Container Registry.
+- **Testes e CI/CD.** 302 testes unitários e de integração (6 deles contra um PostgreSQL real) e 7 testes e2e (Jest + Supertest), com cobertura de mais de 95% das linhas e 94% dos branches. O GitHub Actions roda lint, Prettier, build e testes a cada push, com um PostgreSQL descartável para os testes de integração. Na `main`, o CD publica a imagem Docker no GitHub Container Registry.
 
 ## Stack
 
@@ -388,7 +388,7 @@ Ao mudar essa lista, o próximo seed regrava o índice sozinho.
 ## Testes
 
 ```bash
-npm test              # 289 testes unitários e de integração
+npm test              # 302 testes unitários e de integração (6 pulam sem TEST_DATABASE_URL)
 npm run test:cov      # mesmos testes, com cobertura mínima de 85%
 npm run test:e2e      # 7 testes e2e da camada HTTP
 npm run lint && npm run format:check
@@ -396,9 +396,19 @@ npm run lint && npm run format:check
 
 Nenhum teste chama a OpenAI, o Gemini ou o Pinecone: os clientes externos são mockados. Os testes cobrem cada nó do grafo, o grafo completo com o RAG aprovando e falhando, a tradução de erros dos provedores, os limites do modo demonstração, o seed do Pinecone (índice desatualizado, lista que encolheu, dimensão incompatível), a validação de ambiente, o `entrypoint.sh` e as migrations. Os testes e2e sobem o módulo NestJS completo com os serviços mockados e verificam validação de entrada (400), conversa encerrada (409) e o formato das respostas.
 
-Cobertura atual: 95,2% das linhas, 94,1% dos statements, 91,9% dos branches e 100% das funções.
+O encerramento por abuso tem ainda um teste de classe ([abuse-sequence.class.spec.ts](src/conversations/abuse-sequence.class.spec.ts)): um lote de conversas gerado com semente fixa, com entradas hostis (grafias diferentes da mesma mensagem, emoji, dígitos de outros alfabetos, caracteres invisíveis), é comparado a um modelo de referência escrito a partir do PRD, e a mesma bateria precisa reprovar o serviço com a guarda desligada e com o limite deslocado em 1.
 
-O CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda lint, Prettier, build, testes unitários e e2e em pushes e pull requests para a `main`. O CD ([.github/workflows/cd.yml](.github/workflows/cd.yml)) gera a imagem Docker e publica no `ghcr.io` a cada push na `main` e a cada tag `v*`.
+Os testes de integração com banco ([conversations.db.integration.spec.ts](test/integration/conversations.db.integration.spec.ts)) rodam contra um PostgreSQL real a transação do encerramento, o encerramento único quando duas mensagens simultâneas completam a sequência e o incremento atômico. Eles só rodam com `TEST_DATABASE_URL`; sem ela, são pulados e o motivo aparece na saída. O teste aplica as migrations sozinho, aceita só banco local (`localhost` ou `127.0.0.1`) e apaga apenas as conversas que criou. Para rodá-los localmente:
+
+```bash
+docker run -d --rm --name talk-to-api-test-pg -e POSTGRES_USER=user -e POSTGRES_PASSWORD=password \n  -e POSTGRES_DB=talk_to_api_test -p 55433:5432 postgres:16-alpine
+TEST_DATABASE_URL=postgresql://user:password@localhost:55433/talk_to_api_test npm test
+docker stop talk-to-api-test-pg
+```
+
+Cobertura atual (sem `TEST_DATABASE_URL`): 95,7% das linhas, 94,8% dos statements, 94,0% dos branches e 100% das funções.
+
+O CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda lint, Prettier, build, testes unitários e de integração (com um PostgreSQL 16 descartável) e e2e em pushes e pull requests para a `main`. O CD ([.github/workflows/cd.yml](.github/workflows/cd.yml)) gera a imagem Docker e publica no `ghcr.io` a cada push na `main` e a cada tag `v*`.
 
 ## Estrutura do projeto
 
@@ -418,7 +428,7 @@ src/
 └── main.ts                     # Boot; serve frontend/ quando a pasta existe
 
 prisma/                         # Schema e migrations
-test/                           # e2e e integração do entrypoint
+test/                           # e2e e integração (entrypoint e PostgreSQL real)
 frontend/                       # Interface de teste (HTML, CSS, JS)
 nginx/                          # Configuração do nginx que serve a interface no Docker
 entrypoint.sh                   # Espera o banco, migra, faz o seed e sobe a API
@@ -432,7 +442,8 @@ vercel.json                     # Deploy da API como Vercel Function
 - **Uma conversa encerrada não recomeça.** O telefone é único na tabela de conversas, e depois de `qualified`, `rejected`, `expired` ou `abuse` novas mensagens são recusadas. A interface contorna gerando outro número. O certo seria abrir uma nova conversa para o mesmo número.
 - **A idade é coletada, mas não entra na decisão.** Hoje só o motivo qualifica. O passo natural é calcular o prazo máximo do financiamento a partir da idade e repassar ao especialista.
 - **A qualificação compara com apenas cinco exemplos.** A busca usa o vizinho mais próximo (`topK: 1`). Um motivo legítimo que não se pareça com nenhum dos cinco fica abaixo do limiar. Ampliar a lista ou cadastrar também exemplos de motivos fracos deixaria a classificação mais robusta.
-- **O encerramento por abuso só conta mensagens ruins seguidas na mesma etapa.** Quem alterna mensagens válidas e ruins nunca atinge o limite, e as mensagens ruins não somam entre etapas. A interface de teste ainda mostra o status `abuse` como ele chega, e o envio seguinte recebe o `409` com "Erro:".
+- **O encerramento por abuso só conta mensagens ruins seguidas na mesma etapa.** Quem alterna mensagens válidas e ruins nunca atinge o limite, e as mensagens ruins não somam entre etapas. A interface de teste mostra "Encerrada por abuso", mas ainda não trava o envio, e o envio seguinte recebe o `409` com "Erro:".
+- **Duas mensagens ruins simultâneas podem passar do limite sem encerrar.** A decisão de encerrar usa a sequência lida no início do turno. Com a sequência em 1 e duas mensagens ruins chegando ao mesmo tempo, as duas vão ao agente e a sequência chega a 3 sem encerrar; a próxima mensagem ruim encerra. Nenhuma mensagem ruim se perde, porque o incremento é atômico, que é o que o PRD exige (`docs/F02-sequencia-de-mensagens-ruins-e-encerramento-por-abuso/spec.md §Assumptions`).
 - **Os limites de uso são aproximados e não há autenticação.** Os limites só valem com `DEMO_MODE=1`. O global conta mensagens, não chamadas ao provedor (cada mensagem faz duas chamadas de chat e, quando chega o motivo, uma de embeddings). O dia é contado em UTC, enquanto a cota do Gemini zera à meia-noite do Pacífico.
 
 ## Documentação

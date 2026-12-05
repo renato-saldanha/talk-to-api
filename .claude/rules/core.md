@@ -32,7 +32,7 @@ TypeScript, NestJS, Prisma com PostgreSQL (Neon em produção), LangChain/LangGr
 
 - Instalar: `npm ci` e depois `npx prisma generate`.
 - Verificar (os mesmos gates da CI): `npx prisma generate && npm run lint && npm run format:check && npm run build && npm test && npm run test:e2e`. O `npm run lint` roda com `--fix` e pode alterar arquivos.
-- Testes: `npm test` (unitários, cobertura mínima de 85% no `jest.config.js`) e `npm run test:e2e`.
+- Testes: `npm test` (unitários e de integração, cobertura mínima de 85% no `jest.config.js`) e `npm run test:e2e`. Os de integração com PostgreSQL real (`*.integration.spec.ts`) só rodam com `TEST_DATABASE_URL` apontando para um banco local, como na CI; sem ela, pulam com o motivo na saída. Comando para rodá-los localmente: README, seção "Testes".
 - Migrations: `npm run prisma:migrate` (`prisma migrate deploy`).
 - Rodar local: `npm run start:dev`.
 

@@ -17,6 +17,20 @@ export const MSG_CONVERSATION_EXPIRED =
 export const MSG_CONVERSATION_FINISHED =
   "Esta conversa já foi encerrada e não aceita novas mensagens.";
 
+/**
+ * Escreve uma linha de log e devolve `false` se o destino falhar, em vez de
+ * propagar a falha: no encerramento, o log vem depois da gravação, e um log
+ * indisponível não desfaz o que já foi gravado.
+ */
+function writeLog(write: () => void): boolean {
+  try {
+    write();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface ProcessMessageOptions {
   // Ouvinte do encerramento por abuso (usado pela F04 para registrar o strike).
   onAbuseClosed?: (event: AbuseClosedEvent) => void | Promise<void>;
@@ -173,14 +187,24 @@ export class ConversationsService {
       streak,
     };
     // Só id, etapa, regra e tamanho da sequência: nunca o conteúdo (Regra 9).
-    console.warn(abuseClosureLogLine(event));
+    // A transação já confirmou o encerramento, então uma falha do destino do
+    // log não pode virar 500 com a conversa já `abuse` no banco.
+    if (!writeLog(() => console.warn(abuseClosureLogLine(event)))) {
+      writeLog(() =>
+        console.error(
+          `Falha ao registrar o encerramento por abuso conversationId=${conversation.id}`,
+        ),
+      );
+    }
 
     // Um erro do ouvinte não desfaz o encerramento nem muda a resposta.
     try {
       await options?.onAbuseClosed?.(event);
     } catch {
-      console.error(
-        `Falha no ouvinte do encerramento por abuso conversationId=${conversation.id}`,
+      writeLog(() =>
+        console.error(
+          `Falha no ouvinte do encerramento por abuso conversationId=${conversation.id}`,
+        ),
       );
     }
 

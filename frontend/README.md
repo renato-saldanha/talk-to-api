@@ -7,7 +7,7 @@ Interface web simples para testar a API de conversas WhatsApp.
 - Campo para configurar número de telefone
 - Campo para configurar URL da API
 - Área de chat que simula conversas WhatsApp
-- Exibição do status da conversa (active, qualified, rejected, expired)
+- Exibição do status da conversa (active, qualified, rejected, expired, abuse)
 - Exibição das informações coletadas (nome, idade, motivo)
 - Indicadores visuais coloridos para diferentes status
 - Atualização automática do status após cada mensagem
@@ -58,6 +58,7 @@ php -S localhost:3000
 - **Qualified** (Azul): Lead qualificado com motivo forte
 - **Rejected** (Vermelho): Lead rejeitado com motivo fraco
 - **Expired** (Cinza): Conversa expirada (15 minutos sem atividade)
+- **Encerrada por abuso** (sem cor própria por enquanto): conversa encerrada pela API depois de mensagens ruins seguidas (repetição ou mensagem sem letras nem números). A despedida aparece no chat, e o envio seguinte recebe o erro de conversa encerrada
 
 ## Fluxo de Teste
 
