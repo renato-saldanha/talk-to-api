@@ -9,6 +9,8 @@ import {
 } from "@nestjs/common";
 import { Status, FunnelStep } from "@prisma/client";
 import { MessageProtectionGuard } from "./message-protection.guard";
+import { HTTP_CODE_METADATA } from "@nestjs/common/constants";
+import { ABUSE_FAREWELL_MESSAGE } from "./abuse-closure";
 
 describe("ConversationsController", () => {
   let controller: ConversationsController;
@@ -66,6 +68,35 @@ describe("ConversationsController", () => {
       "5511999999999",
       "Hello",
     );
+  });
+
+  it("answers 200 on the messages route", () => {
+    expect(
+      Reflect.getMetadata(
+        HTTP_CODE_METADATA,
+        ConversationsController.prototype.createMessage,
+      ),
+    ).toBe(HttpStatus.OK);
+  });
+
+  it("passes the abuse closure response through", async () => {
+    const closure = {
+      type: "text",
+      content: ABUSE_FAREWELL_MESSAGE,
+      conversation: {
+        phoneNumber: "5511999999999",
+        status: Status.abuse,
+        funnelStep: FunnelStep.collect_purchase_reason,
+        variables: { name: "Renato", age: 35, purchaseReason: undefined },
+      },
+    };
+    jest.spyOn(service, "processMessage").mockResolvedValue(closure);
+
+    const result = await controller.createMessage("5511999999999", {
+      content: "35",
+    });
+
+    expect(result).toBe(closure);
   });
 
   it("should throw error when processing message fails", async () => {

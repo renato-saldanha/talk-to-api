@@ -12,6 +12,7 @@ import {
   MSG_CONVERSATION_FINISHED,
 } from "../src/conversations/conversations.service";
 import { PrismaService } from "../src/core/prisma/prisma.service";
+import { ABUSE_FAREWELL_MESSAGE } from "../src/conversations/abuse-closure";
 
 describe("App (e2e)", () => {
   let app: INestApplication;
@@ -122,11 +123,11 @@ describe("App (e2e)", () => {
         .expect(400);
     });
 
-    it("returns 201 and response shape when body is valid", () => {
+    it("returns 200 and response shape when body is valid", () => {
       return request(app.getHttpServer())
         .post("/conversations/5511999999999/messages")
         .send({ content: "Hello" })
-        .expect(201)
+        .expect(200)
         .expect((res) => {
           expect(res.body).toHaveProperty("type", "text");
           expect(res.body).toHaveProperty("content");
@@ -138,6 +139,29 @@ describe("App (e2e)", () => {
           expect(res.body.conversation).toHaveProperty("status");
           expect(res.body.conversation).toHaveProperty("funnelStep");
           expect(res.body.conversation).toHaveProperty("variables");
+        });
+    });
+
+    it("returns 200 with the abuse closure response", () => {
+      const conversations = app.get(ConversationsService) as any;
+      conversations.processMessage.mockResolvedValueOnce({
+        type: "text",
+        content: ABUSE_FAREWELL_MESSAGE,
+        conversation: {
+          phoneNumber: "5511999999999",
+          status: "abuse",
+          funnelStep: "collect_purchase_reason",
+          variables: { name: "Renato", age: 35 },
+        },
+      });
+
+      return request(app.getHttpServer())
+        .post("/conversations/5511999999999/messages")
+        .send({ content: "35" })
+        .expect(200)
+        .expect((res) => {
+          expect(res.body.content).toBe(ABUSE_FAREWELL_MESSAGE);
+          expect(res.body.conversation.status).toBe("abuse");
         });
     });
 

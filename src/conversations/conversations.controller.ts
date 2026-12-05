@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Body,
+  HttpCode,
   HttpException,
   HttpStatus,
   UseGuards,
@@ -18,6 +19,8 @@ export class ConversationsController {
   constructor(private readonly conversationsService: ConversationsService) {}
 
   @Post(":phoneNumber/messages")
+  // 200 em todo turno processado, inclusive no encerramento por abuso (PRD §6 F02).
+  @HttpCode(HttpStatus.OK)
   @UseGuards(MessageProtectionGuard)
   async createMessage(
     @Param("phoneNumber") phoneNumber: string,
