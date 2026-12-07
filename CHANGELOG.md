@@ -10,6 +10,10 @@
 - Testes de integração com PostgreSQL real (`TEST_DATABASE_URL`), rodados na CI com um `postgres:16` descartável.
 - Interface de teste mostra o status `abuse` como "Encerrada por abuso".
 
+### Fixed
+- CI intermitente: o teste das migrations rodava `prisma generate` no meio da suíte, e o comando apaga e recria `node_modules/.prisma/client`; outra suíte que carregasse o cliente nesse instante falhava com `ENOENT` em `default.js` (CI da `main` em 05/12). O teste agora roda `prisma validate`, que só lê o schema, e um teste novo reprova qualquer suíte que volte a chamar `prisma generate`.
+- README: o comando `docker run` dos testes de integração tinha um `\n` literal no lugar da continuação de linha.
+
 ### Changed
 - `POST /conversations/:phoneNumber/messages` responde `200` em todo turno processado (antes `201`). Conversa `abuse` recusa novas mensagens com `409`.
 
