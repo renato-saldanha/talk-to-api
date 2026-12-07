@@ -80,6 +80,19 @@
       "started_at": null,
       "updated_at": "2026-12-04T18:25:34Z",
       "completed_at": null
+    },
+    "F07": {
+      "name": "Encerramento por turnos sem avanço",
+      "priority": 1,
+      "wave": 3,
+      "dependencies": ["F02"],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-07T18:41:16Z",
+      "completed_at": null
     }
   }
 }
