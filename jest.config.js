@@ -6,6 +6,10 @@ module.exports = {
     '**/*.integration.spec.ts',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
+  // .claude/ guarda os worktrees das ondas, cópias inteiras do projeto: sem isso, o jest da raiz roda as suítes deles
+  // também e avisa da colisão entre os package.json. Com <rootDir>, um projeto que mora dentro de .claude/worktrees/
+  // continua achando as próprias suítes.
+  modulePathIgnorePatterns: ['<rootDir>/.claude/'],
   transform: {
     '^.+\\.(t|j)s$': 'ts-jest',
   },
