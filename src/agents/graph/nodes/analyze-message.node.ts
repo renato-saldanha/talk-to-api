@@ -1,6 +1,6 @@
 import { ConversationState } from "../../state/conversation-state";
 import { createChatModel } from "../../../core/llm-config";
-import { isProviderError } from "../../../core/provider-errors";
+import { isProviderError, logFailure } from "../../../core/provider-errors";
 
 // A qualificação é decidida depois, pela similaridade do motivo com os motivos
 // fortes. Sem estas regras o modelo julgava o motivo (descartava "só estou
@@ -73,7 +73,7 @@ Retorne SOMENTE JSON válido, sem outro texto.`;
     if (isProviderError(error)) {
       throw error;
     }
-    console.error("Error analyzing message:", error);
+    logFailure("Falha na análise da mensagem", error);
   }
 
   return {};

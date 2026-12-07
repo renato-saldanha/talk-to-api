@@ -170,4 +170,99 @@ describe("ConversationsController", () => {
       controller.createMessage("5511999999999", { content: "Oi" }),
     ).rejects.toMatchObject({ status: HttpStatus.SERVICE_UNAVAILABLE });
   });
+
+  describe("falha no turno", () => {
+    // Mesmo formato do erro que o AsyncCaller do LangChain entrega quando o provedor responde insufficient_quota.
+    const quotaError = () =>
+      Object.assign(
+        new Error(
+          "429 You exceeded your current quota, please check your plan and billing details.",
+        ),
+        { name: "InsufficientQuotaError" },
+      );
+    // Mensagem de um erro qualquer, com texto que não pode chegar ao cliente nem ao log.
+    const leakyError = () =>
+      Object.assign(
+        new Error("falha interna com sk-sintetica-123 e Meu nome é Joana"),
+        { code: "P2002" },
+      );
+
+    let errorSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      errorSpy.mockRestore();
+    });
+
+    const send = () =>
+      controller.createMessage("5511999999999", { content: "Oi" });
+
+    it("responde 503 com o aviso de falta de crédito quando o provedor está sem crédito", async () => {
+      jest.spyOn(service, "processMessage").mockRejectedValue(quotaError());
+
+      await expect(send()).rejects.toMatchObject({
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+        message:
+          "Demonstração temporariamente indisponível: o provedor de IA está sem crédito. Tente novamente mais tarde.",
+      });
+    });
+
+    it("responde 500 sem devolver a mensagem do erro ao cliente", async () => {
+      jest.spyOn(service, "processMessage").mockRejectedValue(leakyError());
+
+      await expect(send()).rejects.toMatchObject({
+        status: HttpStatus.INTERNAL_SERVER_ERROR,
+        message:
+          "Não foi possível processar a mensagem agora. Tente novamente.",
+      });
+    });
+
+    it.each([
+      [
+        "falta de crédito",
+        quotaError,
+        "Falha ao processar a mensagem name=InsufficientQuotaError status=- code=- type=- httpStatus=503",
+      ],
+      [
+        "erro não traduzido",
+        leakyError,
+        "Falha ao processar a mensagem name=Error status=- code=P2002 type=- httpStatus=500",
+      ],
+    ])(
+      "registra uma linha só com os campos seguros (%s)",
+      async (_case, makeError, expected) => {
+        jest.spyOn(service, "processMessage").mockRejectedValue(makeError());
+
+        await send().catch(() => undefined);
+
+        expect(errorSpy.mock.calls).toEqual([[expected]]);
+      },
+    );
+
+    it("não registra os erros de estado da conversa (409 e 410)", async () => {
+      jest
+        .spyOn(service, "processMessage")
+        .mockRejectedValueOnce(new ConflictException("encerrada"))
+        .mockRejectedValueOnce(new GoneException("expirou"));
+
+      await send().catch(() => undefined);
+      await send().catch(() => undefined);
+
+      expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    it("mantém a resposta quando o console.error falha", async () => {
+      errorSpy.mockImplementation(() => {
+        throw new Error("destino do log indisponível");
+      });
+      jest.spyOn(service, "processMessage").mockRejectedValue(quotaError());
+
+      await expect(send()).rejects.toMatchObject({
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+      });
+    });
+  });
 });

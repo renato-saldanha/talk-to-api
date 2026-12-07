@@ -14,9 +14,13 @@
 - CI intermitente: o teste das migrations rodava `prisma generate` no meio da suíte, e o comando apaga e recria `node_modules/.prisma/client`; outra suíte que carregasse o cliente nesse instante falhava com `ENOENT` em `default.js` (CI da `main` em 05/12). O teste agora roda `prisma validate`, que só lê o schema, e um teste novo reprova qualquer suíte que volte a chamar `prisma generate`.
 - README: o comando `docker run` dos testes de integração tinha um `\n` literal no lugar da continuação de linha.
 - `npm test` e `npm run test:e2e` na raiz não rodam mais as suítes dos worktrees em `.claude/worktrees/`, que são cópias do projeto: o jest ignora `<rootDir>/.claude/`.
+- Provedor de IA sem crédito ou com limite de gasto atingido responde `503` "Demonstração temporariamente indisponível: o provedor de IA está sem crédito". Antes, os nós do grafo engoliam o `InsufficientQuotaError` do LangChain, que chega sem status, e o lead recebia um `200` genérico, ou um `500` com o texto da OpenAI quando o erro chegava ao controller. Os demais códigos de cobrança da OpenAI (`credit_balance_exhausted` e os limites de gasto da organização, do projeto e da chave), que chegam como `429`, também viram `503`, em vez do aviso de cota.
+- Um erro não traduzido no turno responde `500` com uma mensagem genérica, sem devolver ao cliente o texto do erro.
+- Os logs de falha do turno (controller e nós do grafo) registram só a classe, o status, o código e o tipo do erro, sem a mensagem nem o corpo da resposta do provedor. O controller passa a registrar também as falhas traduzidas em `429` e `503`, que antes não iam para o log.
 
 ### Changed
 - `POST /conversations/:phoneNumber/messages` responde `200` em todo turno processado (antes `201`). Conversa `abuse` recusa novas mensagens com `409`.
+- O `429` de rate limit do provedor de IA diz "O provedor de IA está recebendo muitas requisições agora", em vez de "a cota gratuita foi atingida".
 
 ## [1.1.0] - 2026-11-27
 

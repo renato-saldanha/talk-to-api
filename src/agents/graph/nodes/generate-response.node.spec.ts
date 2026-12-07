@@ -248,10 +248,10 @@ describe("generateResponseNode", () => {
     expect(result.response).toBe(
       "Desculpe, ocorreu um erro. Por favor, tente novamente.",
     );
-    expect(consoleErrorSpy).toHaveBeenCalledWith(
-      "Error generating response:",
-      expect.any(Error),
-    );
+    // Só campos seguros: a mensagem do erro ("API Error") não vai para o log.
+    expect(consoleErrorSpy.mock.calls).toEqual([
+      ["Falha na geração da resposta name=Error status=- code=- type=-"],
+    ]);
     consoleErrorSpy.mockRestore();
   });
 

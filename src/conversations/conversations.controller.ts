@@ -12,7 +12,11 @@ import {
 import { ConversationsService } from "./conversations.service";
 import { CreateMessageDto } from "./dto/create-message.dto";
 import { MessageProtectionGuard } from "./message-protection.guard";
-import { mapProviderError } from "../core/provider-errors";
+import {
+  logFailure,
+  mapProviderError,
+  MSG_TURN_FAILED,
+} from "../core/provider-errors";
 
 @Controller("conversations")
 export class ConversationsController {
@@ -32,13 +36,19 @@ export class ConversationsController {
         createMessageDto.content,
       );
     } catch (error) {
-      throw (
-        mapProviderError(error) ||
-        new HttpException(
-          error.message || "Internal server error",
-          HttpStatus.INTERNAL_SERVER_ERROR,
-        )
-      );
+      // A mensagem de um erro não traduzido pode trazer o corpo da resposta do provedor: não vai ao cliente.
+      const response =
+        mapProviderError(error) ??
+        new HttpException(MSG_TURN_FAILED, HttpStatus.INTERNAL_SERVER_ERROR);
+      // 409 e 410 são o estado da conversa, não falha: só o resto vai para o log.
+      if (!(error instanceof HttpException)) {
+        logFailure(
+          "Falha ao processar a mensagem",
+          error,
+          response.getStatus(),
+        );
+      }
+      throw response;
     }
   }
 

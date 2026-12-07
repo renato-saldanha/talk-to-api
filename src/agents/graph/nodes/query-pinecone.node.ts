@@ -1,6 +1,6 @@
 import { ConversationState } from "../../state/conversation-state";
 import { RagService } from "../../../services/rag.service";
-import { isProviderError } from "../../../core/provider-errors";
+import { isProviderError, logFailure } from "../../../core/provider-errors";
 
 export const RAG_UNAVAILABLE_MESSAGE =
   "Recebi seu motivo, obrigada! Tive um problema técnico para analisá-lo agora. " +
@@ -23,7 +23,7 @@ export async function queryPineconeNode(
     }
     // Falha técnica não é rejeição: deixa `qualified` em aberto e mantém o
     // motivo salvo, para a próxima mensagem do usuário tentar a análise de novo.
-    console.error("Error querying Pinecone:", error);
+    logFailure("Falha na consulta ao Pinecone", error);
     return { qualified: null, response: RAG_UNAVAILABLE_MESSAGE };
   }
 }

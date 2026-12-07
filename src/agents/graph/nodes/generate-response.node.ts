@@ -1,7 +1,7 @@
 import { ConversationState } from "../../state/conversation-state";
 import { FunnelStep } from "@prisma/client";
 import { createChatModel } from "../../../core/llm-config";
-import { isProviderError } from "../../../core/provider-errors";
+import { isProviderError, logFailure } from "../../../core/provider-errors";
 
 const PERSONA =
   "Você é a assistente virtual de uma correspondente de financiamento imobiliário, atendendo pelo WhatsApp. " +
@@ -115,7 +115,7 @@ Gere uma resposta educada e respeitosa explicando que, por enquanto, não vamos 
     if (isProviderError(error)) {
       throw error;
     }
-    console.error("Error generating response:", error);
+    logFailure("Falha na geração da resposta", error);
     return {
       response: "Desculpe, ocorreu um erro. Por favor, tente novamente.",
     };
