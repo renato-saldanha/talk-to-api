@@ -308,7 +308,7 @@ Cada gate precisa passar para a funcionalidade ser considerada pronta.
 - given: (default), and a conversa `5511900000151` já recebeu "Renato", "35" e "35" (sequência 1); no turno do `when`, o dublê do agente rejeita com um erro de provedor que tem `status` 429
 - when: `POST /conversations/5511900000151/messages` com `{ "content": "35" }`
 - then:
-  - 429 com `message` "A cota gratuita do provedor de IA foi atingida no momento. Tente novamente em alguns minutos ou amanhã."
+  - 429 com `message` "O provedor de IA está recebendo muitas requisições agora. Tente novamente em alguns minutos." (texto trocado em 07/12/2026, fora da F02; até então era "A cota gratuita do provedor de IA foi atingida no momento. Tente novamente em alguns minutos ou amanhã.")
   - no banco, a conversa continua com `{ status: "active", badStreak: 1 }`
   - a conversa tem 7 mensagens gravadas: 4 do lead e 3 do assistente
 

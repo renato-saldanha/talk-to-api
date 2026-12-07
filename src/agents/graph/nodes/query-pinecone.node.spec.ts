@@ -102,11 +102,17 @@ describe("queryPineconeNode", () => {
     jest
       .spyOn(ragService, "isQualified")
       .mockRejectedValue(new Error("Test error"));
+    const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation();
 
     const result = await queryPineconeNode(state, ragService);
 
     expect(result.qualified).toBeNull();
     expect(result.response).toBe(RAG_UNAVAILABLE_MESSAGE);
+    // Só campos seguros: a mensagem do erro ("Test error") não vai para o log.
+    expect(consoleErrorSpy.mock.calls).toEqual([
+      ["Falha na consulta ao Pinecone name=Error status=- code=- type=-"],
+    ]);
+    consoleErrorSpy.mockRestore();
   });
 
   it("should rethrow provider quota errors", async () => {

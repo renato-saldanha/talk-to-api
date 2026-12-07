@@ -230,10 +230,10 @@ describe("analyzeMessageNode", () => {
     const result = await analyzeMessageNode(state);
 
     expect(result).toEqual({});
-    expect(consoleErrorSpy).toHaveBeenCalledWith(
-      "Error analyzing message:",
-      expect.any(Error),
-    );
+    // Só campos seguros: a mensagem do erro ("API Error") não vai para o log.
+    expect(consoleErrorSpy.mock.calls).toEqual([
+      ["Falha na análise da mensagem name=Error status=- code=- type=-"],
+    ]);
     consoleErrorSpy.mockRestore();
   });
 

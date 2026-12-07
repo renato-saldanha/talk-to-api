@@ -56,19 +56,19 @@ O ponto central foi decidir o que fica com o modelo de linguagem e o que fica co
 **API e operação**
 - Funciona com a OpenAI ou com o Gemini (plano gratuito), trocando só variáveis de ambiente
 - Modo demonstração para deploy público: limite por IP (por minuto e por dia), limite diário global e mensagens de até 500 caracteres
-- Cota do provedor esgotada ou chave ausente viram respostas `429` e `503` com mensagem em português, nunca um erro genérico ou um lead rejeitado por engano
+- Falta de crédito ou limite de gasto no provedor e chave ausente viram `503`, e o rate limit vira `429`, sempre com mensagem em português, nunca um erro genérico ou um lead rejeitado por engano
 - Endpoint de status com etapa do funil e dados coletados, e health check que testa PostgreSQL e Pinecone
 - Interface web de teste que simula o WhatsApp, mostra status, etapa e variáveis, e abre uma conversa nova com um clique
 
 ## Destaques técnicos
 
 - **Grafo de estados com responsabilidades separadas.** Cinco nós em LangGraph, e só dois chamam o LLM (extração e resposta). As transições do funil são funções puras sobre o estado, e a qualificação é um score numérico de similaridade.
-- **Falha não vira rejeição.** Há dois tipos de falha, tratados de forma diferente. Erro do provedor (cota estourada, chave inválida) sobe até o controller e vira `429` ou `503`. Qualquer outra falha na análise do motivo deixa `qualified` em aberto, mantém o motivo salvo e pede ao lead uma nova mensagem, e o grafo encerra o turno em vez de entrar em loop. Antes dessas correções, um índice com dimensão errada ou uma cota esgotada reprovavam o lead.
+- **Falha não vira rejeição.** Há dois tipos de falha, tratados de forma diferente. Erro do provedor (falta de crédito, rate limit, chave inválida) sobe até o controller e vira `503` ou `429`. Um erro que não é do provedor vira `500` com uma mensagem genérica, sem o texto do erro, e o log registra só a classe, o status e o código. Qualquer outra falha na análise do motivo deixa `qualified` em aberto, mantém o motivo salvo e pede ao lead uma nova mensagem, e o grafo encerra o turno em vez de entrar em loop. Antes dessas correções, um índice com dimensão errada ou uma cota esgotada reprovavam o lead.
 - **Provedor de LLM trocável sem mudar código.** OpenAI por padrão. O Gemini entra pela API compatível com a OpenAI, configurando `OPENAI_BASE_URL`, os modelos e `EMBEDDING_DIMENSIONS`. Tudo fica centralizado em [llm-config.ts](src/core/llm-config.ts), que também remove as penalidades que o Gemini recusa com `400` e limita as tentativas a uma, para a requisição não travar quando a cota acaba.
 - **Limites de uso sem estado em memória.** Na Vercel, as instâncias não compartilham memória. Os contadores ficam na tabela `usage_counters` do PostgreSQL e são incrementados de forma atômica (`INSERT ... ON CONFLICT ... RETURNING`). Os limites por IP são checados antes do global, para que requisições bloqueadas não consumam a cota de todos, e o IP é gravado como hash SHA-256, não em texto.
 - **Seed do Pinecone idempotente e autocorretivo.** O seed cria o índice se ele não existir (dimensão de `EMBEDDING_DIMENSIONS`, cosseno, serverless), compara os motivos gravados com a lista do código, regrava só se houver diferença e apaga os que sobraram quando a lista encolhe. Um índice existente com dimensão incompatível interrompe o seed com a causa explícita no log.
 - **Sobe com um comando.** Com Docker, o `entrypoint.sh` espera o PostgreSQL, valida as variáveis, aplica as migrations (com retry), popula o Pinecone e inicia a API. Na Vercel, a aplicação sobe mesmo sem as chaves dos provedores: `GET /health` responde e a rota de mensagens devolve `503` explicando o que falta.
-- **Testes e CI/CD.** 304 testes unitários e de integração (6 deles contra um PostgreSQL real) e 7 testes e2e (Jest + Supertest), com cobertura de mais de 95% das linhas e 94% dos branches. O GitHub Actions roda lint, Prettier, build e testes a cada push, com um PostgreSQL descartável para os testes de integração. Na `main`, o CD publica a imagem Docker no GitHub Container Registry.
+- **Testes e CI/CD.** 335 testes unitários e de integração (6 deles contra um PostgreSQL real) e 7 testes e2e (Jest + Supertest), com cobertura de mais de 95% das linhas e 94% dos branches. O GitHub Actions roda lint, Prettier, build e testes a cada push, com um PostgreSQL descartável para os testes de integração. Na `main`, o CD publica a imagem Docker no GitHub Container Registry.
 
 ## Stack
 
@@ -126,7 +126,7 @@ POST /conversations/:phoneNumber/messages
       → atualiza variáveis, etapa, status e a sequência  qualified e rejected encerram a conversa
       → grava a resposta do agente
     ← resposta + estado atual da conversa
-  ✗ erro do provedor → 429 (cota) ou 503 (chave)
+  ✗ erro do provedor → 503 (sem crédito ou chave) ou 429 (rate limit); outro erro → 500 genérico
 ```
 
 Padrões usados:
@@ -241,8 +241,9 @@ Processa uma mensagem do lead e devolve a resposta do agente. Responde `200` em 
 | `400` | Body inválido ou mensagem com mais de 500 caracteres |
 | `409` | Conversa já encerrada (`qualified`, `rejected` ou `abuse`) |
 | `410` | Conversa expirada por inatividade |
-| `429` | Cota do provedor de IA esgotada ou, com `DEMO_MODE=1`, limite por IP atingido |
-| `503` | Chave de um provedor ausente ou inválida ou, com `DEMO_MODE=1`, limite diário global atingido |
+| `429` | Rate limit do provedor de IA ou, com `DEMO_MODE=1`, limite por IP atingido |
+| `500` | Falha interna no turno, com mensagem genérica |
+| `503` | Provedor de IA sem crédito ou com limite de gasto atingido, chave de um provedor ausente ou inválida ou, com `DEMO_MODE=1`, limite diário global atingido |
 
 #### `GET /conversations/:phoneNumber/status`
 
@@ -388,7 +389,7 @@ Ao mudar essa lista, o próximo seed regrava o índice sozinho.
 ## Testes
 
 ```bash
-npm test              # 304 testes unitários e de integração (6 pulam sem TEST_DATABASE_URL)
+npm test              # 335 testes unitários e de integração (6 pulam sem TEST_DATABASE_URL)
 npm run test:cov      # mesmos testes, com cobertura mínima de 85%
 npm run test:e2e      # 7 testes e2e da camada HTTP
 npm run lint && npm run format:check
