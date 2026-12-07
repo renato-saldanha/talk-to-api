@@ -10,6 +10,9 @@
 - Testes de integração com PostgreSQL real (`TEST_DATABASE_URL`), rodados na CI com um `postgres:16` descartável.
 - Interface de teste mostra o status `abuse` como "Encerrada por abuso".
 
+### Fixed
+- `npm test` e `npm run test:e2e` na raiz não rodam mais as suítes dos worktrees em `.claude/worktrees/`, que são cópias do projeto: o jest ignora `<rootDir>/.claude/`.
+
 ### Changed
 - `POST /conversations/:phoneNumber/messages` responde `200` em todo turno processado (antes `201`). Conversa `abuse` recusa novas mensagens com `409`.
 
