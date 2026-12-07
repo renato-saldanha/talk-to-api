@@ -32,14 +32,14 @@
     "F03": {
       "name": "Detecção de texto sem sentido na análise",
       "priority": 2,
-      "wave": 3,
-      "dependencies": ["F02"],
+      "wave": 4,
+      "dependencies": ["F02", "F07"],
       "status": "pending",
       "cycles": 0,
       "failure_reason": null,
       "report_path": null,
       "started_at": null,
-      "updated_at": "2026-12-04T18:25:34Z",
+      "updated_at": "2026-12-07T22:04:53Z",
       "completed_at": null
     },
     "F04": {
@@ -79,6 +79,19 @@
       "report_path": null,
       "started_at": null,
       "updated_at": "2026-12-04T18:25:34Z",
+      "completed_at": null
+    },
+    "F07": {
+      "name": "Encerramento por turnos sem avanço",
+      "priority": 1,
+      "wave": 3,
+      "dependencies": ["F02"],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-07T18:41:16Z",
       "completed_at": null
     }
   }
