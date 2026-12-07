@@ -71,20 +71,20 @@ describe("Prisma Migrations", () => {
     });
   });
 
-  it("should be able to generate Prisma Client", () => {
-    try {
-      execSync("npx prisma generate --schema=./prisma/schema.prisma", {
+  it("o schema do Prisma é válido", () => {
+    // `prisma validate` só lê o schema, sem reescrever o cliente gerado (ver "Suíte de testes" abaixo). A URL é
+    // sintética: o validate exige a variável, mas não conecta.
+    expect(() =>
+      execSync("npx prisma validate --schema=./prisma/schema.prisma", {
         stdio: "pipe",
         cwd: process.cwd(),
-      });
-      expect(true).toBe(true);
-    } catch (error: any) {
-      if (error.code === "EPERM" || error.status === 1) {
-        expect(true).toBe(true);
-      } else {
-        throw error;
-      }
-    }
+        env: {
+          ...process.env,
+          DATABASE_URL:
+            "postgresql://sintetico:sintetico@localhost:5432/sintetico",
+        },
+      }),
+    ).not.toThrow();
   });
 });
 
@@ -112,5 +112,34 @@ describe("Migration F02 (abuse)", () => {
     const statusEnum = /enum Status \{([^}]*)\}/.exec(schema)?.[1] ?? "";
     expect(statusEnum.split(/\s+/)).toContain("abuse");
     expect(schema).toMatch(/badStreak\s+Int\s+@default\(0\)/);
+  });
+});
+
+// O `prisma generate` apaga e recria node_modules/.prisma/client. Rodado no meio da suíte, outro worker do Jest que
+// importe o cliente nesse instante falha com ENOENT em default.js (CI da main em 05/12).
+const CHAMADA_DO_PRISMA_GENERATE =
+  /\b(?:execSync|execFileSync|spawnSync|spawn|exec)\(\s*["'`][^"'`]*prisma\s+generate/;
+
+function listarSuites(pasta: string): string[] {
+  return fs.readdirSync(pasta, { withFileTypes: true }).flatMap((entrada) => {
+    const caminho = path.join(pasta, entrada.name);
+    if (entrada.isDirectory()) return listarSuites(caminho);
+    return entrada.name.endsWith(".spec.ts") ? [caminho] : [];
+  });
+}
+
+describe("Suíte de testes", () => {
+  it("nenhuma suíte roda prisma generate, que reescreve o cliente usado pelos outros workers", () => {
+    const suites = ["src", "test"].flatMap((pasta) =>
+      listarSuites(path.join(process.cwd(), pasta)),
+    );
+    const comGenerate = suites
+      .filter((suite) =>
+        CHAMADA_DO_PRISMA_GENERATE.test(fs.readFileSync(suite, "utf-8")),
+      )
+      .map((suite) => path.relative(process.cwd(), suite));
+
+    expect(suites.length).toBeGreaterThan(20);
+    expect(comGenerate).toEqual([]);
   });
 });
