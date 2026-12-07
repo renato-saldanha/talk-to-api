@@ -299,5 +299,38 @@ describe("provider-errors", () => {
       expect(safe.length).toBeGreaterThan(100);
       expect(missing.map(({ i }) => i)).toEqual([]);
     });
+
+    // Segredo que respeita o formato de token: o filtro de formato sozinho o deixaria passar. Prefixos das chaves da
+    // OpenAI, do Pinecone, do Google (Gemini) e da Groq, com o restante gerado pela mesma semente.
+    const KEY_PREFIXES = ["sk-", "sk-proj-", "pcsk_", "AIza", "gsk_"];
+    const randomChunk = () => Math.floor(random() * 36 ** 6).toString(36);
+    const shapedSecrets = KEY_PREFIXES.flatMap((prefix) =>
+      Array.from(
+        { length: 20 },
+        () => `${prefix}${randomChunk()}${randomChunk()}`,
+      ),
+    );
+
+    it("os segredos gerados têm formato de token, para o teste seguinte não ser vazio", () => {
+      expect(
+        shapedSecrets.filter(
+          (secret) => !/^[A-Za-z0-9_.:-]{1,64}$/.test(secret),
+        ),
+      ).toEqual([]);
+    });
+
+    it("nunca leva para a linha um segredo com formato de token, em nenhum campo", () => {
+      const leaks = shapedSecrets.filter((secret) => {
+        const error = Object.assign(new Error(secret), {
+          name: secret,
+          status: secret,
+          code: secret,
+          type: secret,
+          error: { code: secret, type: secret },
+        });
+        return failureLogLine("Contexto", error).includes(secret);
+      });
+      expect(leaks).toEqual([]);
+    });
   });
 });

@@ -15,6 +15,17 @@ import { ABUSE_FAREWELL_MESSAGE } from "./abuse-closure";
 describe("ConversationsController", () => {
   let controller: ConversationsController;
   let service: ConversationsService;
+  // O controller registra toda falha do turno com console.error: silenciado em todos os testes, para a saída do
+  // npm test não misturar essas linhas com as do próprio jest.
+  let errorSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    errorSpy.mockRestore();
+  });
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -186,16 +197,6 @@ describe("ConversationsController", () => {
         new Error("falha interna com sk-sintetica-123 e Meu nome é Joana"),
         { code: "P2002" },
       );
-
-    let errorSpy: jest.SpyInstance;
-
-    beforeEach(() => {
-      errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
-    });
-
-    afterEach(() => {
-      errorSpy.mockRestore();
-    });
 
     const send = () =>
       controller.createMessage("5511999999999", { content: "Oi" });

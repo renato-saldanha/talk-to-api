@@ -120,12 +120,17 @@ export function isProviderError(error: unknown): boolean {
 // Só identificadores curtos entram no log: a mensagem e o corpo da resposta do provedor podem trazer o texto do lead
 // ou dados da conta e nunca entram (integracoes.md §Integrações externas). Valor fora deste formato vira "-".
 const SAFE_LOG_TOKEN = /^[A-Za-z0-9_.:-]{1,64}$/;
+// Uma chave cabe no formato acima; estes são os prefixos das chaves da OpenAI, do Pinecone, do Google e da Groq
+// (Regra 27). Um segredo sem prefixo conhecido ainda passaria, mas code e type vêm do provedor, não do lead.
+const KEY_PREFIX = /^(sk-|pcsk_|AIza|gsk_)/;
 
 function safeToken(value: unknown): string | undefined {
   if (typeof value === "number" && Number.isInteger(value)) {
     return String(value);
   }
-  return typeof value === "string" && SAFE_LOG_TOKEN.test(value)
+  return typeof value === "string" &&
+    SAFE_LOG_TOKEN.test(value) &&
+    !KEY_PREFIX.test(value)
     ? value
     : undefined;
 }
