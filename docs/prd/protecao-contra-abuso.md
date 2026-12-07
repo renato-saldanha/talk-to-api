@@ -241,7 +241,7 @@ No caso registrado em 04/12/2026, a sequência fica assim:
 - Se a mensagem é sem sentido e a sequência atual + 1 alcança o limite, o grafo termina o turno sem chamar a geração de resposta, no mesmo ponto de encerramento criado por F07, e F02 aplica o encerramento com a regra `gibberish`.
 - **Precedência sobre F07:** se no mesmo turno a mensagem sem sentido completa a sequência e o contador de turnos sem avanço de F07 alcança o limite, há um só encerramento e um só strike, com a regra `gibberish`. O log traz `streak=<n>`, e o contador de F07 é gravado com o valor que alcançou o limite.
 - Abaixo do limite, a mensagem sem sentido soma 1 à sequência e o agente responde normalmente, com as 2 chamadas de hoje.
-- Um turno normal continua fazendo exatamente 2 chamadas de chat.
+- Um turno que não encerra a conversa continua fazendo exatamente 2 chamadas de chat.
 
 **Experience:**
 - Até a 3ª mensagem sem sentido seguida, o visitante não percebe diferença. As duas primeiras recebem resposta do agente pedindo a informação da etapa, e a terceira recebe a despedida fixa de F02.
@@ -360,13 +360,14 @@ No caso registrado em 04/12/2026, a sequência fica assim:
   - a primeira mensagem da conversa conta como qualquer outra;
   - o contador só é gravado quando o turno termina sem erro, e o incremento é atômico no banco;
   - turno em que a consulta ao Pinecone falha (o aviso técnico de hoje, sem decisão de qualificação) não soma nem zera;
-  - turno em que a análise falha por motivo que não é do provedor (JSON inválido, resposta sem JSON) segue como hoje, com a resposta do agente e 2 chamadas, e conta como turno sem avanço.
+  - turno em que a análise falha por motivo que não é do provedor (JSON inválido, resposta sem JSON) conta como turno sem avanço. Abaixo do limite, segue como hoje, com a resposta do agente e 2 chamadas; se é o turno que alcança o limite, o encerramento tem precedência e o turno encerra com 1 chamada, como qualquer outro.
 - **Risco aceito na falha da análise:** um defeito do modelo pode somar no contador de um lead legítimo. A tolerância de 5 turnos mitiga esse risco. Não contar esse turno abriria uma fuga: quem forçasse uma resposta sem JSON por injeção de prompt nunca seria encerrado.
-- **Sinal de falha do Pinecone:** hoje a falha da consulta devolve só a qualificação nula e o aviso técnico, sem nenhum sinal no estado do grafo. F07 acrescenta ao estado do grafo um sinal de que a consulta ao Pinecone falhou, e é por ele que o contador deixa de somar ou zerar nesse turno. Nesse turno, a sequência de F02 segue o comportamento atual: soma com mensagem ruim e zera com mensagem válida.
+- **Sinal de falha do Pinecone:** hoje a falha da consulta devolve só a qualificação nula e o aviso técnico como resposta, sem sinal explícito no estado do grafo. A qualificação nula se confunde com "ainda não decidido" quando o serviço junta o resultado do grafo com o estado anterior. F07 acrescenta ao estado do grafo um sinal de que a consulta ao Pinecone falhou, e é por ele que o contador deixa de somar ou zerar nesse turno. Nesse turno, a sequência de F02 segue o comportamento atual: soma com mensagem ruim e zera com mensagem válida.
 - **Sequência de mensagens ruins:** não muda. Continua com as regras de F02: soma com mensagem ruim e zera com mensagem válida ou etapa que avançou.
 - **Momento do encerramento:** depois da análise, do cálculo da etapa e da validação, antes da geração de resposta. O turno encerra quando três condições valem juntas: a etapa calculada é igual à do início do turno, o roteamento depois da validação não é a consulta ao Pinecone e o contador + 1 alcança o limite. Aí o grafo termina o turno sem chamar a geração de resposta, e a conversa encerra pelo encerramento de F02 com a regra `no_progress`. O turno faz 1 chamada de chat (a análise).
 - **Turno que vai ao Pinecone:** o roteamento vai à consulta ao Pinecone sempre que a etapa é a do motivo e há motivo gravado, inclusive um motivo vindo do banco, de um turno anterior. Depois de uma falha do Pinecone, por exemplo, até um "oi" volta a consultar. Esse turno nunca é encerrado por F07: se a consulta decide, a conversa termina em `qualified` ou `rejected`; se falha, o contador não muda.
-- **Precedência:** o encerramento decidido pelo código em F02 acontece antes do agente, então esse turno nem chega a F07. A precedência sobre o texto sem sentido fica em F03, que é construída depois de F07. Em qualquer caso há um só encerramento e um só strike por turno.
+- **Dados que o grafo recebe:** o serviço passa ao grafo a etapa do início do turno, o contador atual e o limite configurado. A camada do agente não lê a configuração de conversas nem acessa o banco; a decisão de encerrar volta ao serviço, que grava.
+- **Precedência:** o encerramento decidido pelo código em F02 acontece antes do agente, então esse turno nem chega a F07, e o contador de turnos sem avanço não muda nessa gravação. A precedência sobre o texto sem sentido fica em F03, que é construída depois de F07. Em qualquer caso há um só encerramento e um só strike por turno.
 - **Abaixo do limite:** o agente responde como hoje, com as 2 chamadas de chat, e o contador é gravado.
 - **Encerramento:** é o mesmo de F02. A conversa recebe status `abuse`, mantém a etapa, recebe `finishedAt` e `lastActivity` com o momento atual e a despedida fixa de F02 no histórico, como mensagem do assistente. A resposta é a de F02: 200, com a despedida em `content` e o status `abuse` em `conversation`.
 - **Valores gravados no encerramento por `no_progress`:** o contador de turnos sem avanço recebe o valor que alcançou o limite (6, no padrão), e a sequência de mensagens ruins recebe o valor calculado no turno pelas regras de F02. Os dados que a análise extraiu nesse turno não são gravados, e isso é aceito, porque a conversa está encerrada e a etapa não avançou.
@@ -398,7 +399,7 @@ No caso registrado em 04/12/2026, a sequência fica assim:
 **Error Handling:**
 - **Falha do banco ao gravar o encerramento:** responde 500, como as outras falhas internas. A geração de resposta não é chamada, a mensagem do lead já gravada permanece e o contador não muda, então a próxima mensagem sem avanço tenta encerrar de novo.
 - **Falha do provedor de IA na análise:** o erro é traduzido como hoje (429 ou 503), e o contador não é gravado. O turno não conta.
-- **Falha da análise que não é do provedor (JSON inválido, resposta sem JSON):** o agente responde como hoje, com 2 chamadas, e o turno soma 1 no contador (risco aceito, ver Capabilities).
+- **Falha da análise que não é do provedor (JSON inválido, resposta sem JSON):** o turno soma 1 no contador (risco aceito, ver Capabilities). Abaixo do limite, o agente responde como hoje, com 2 chamadas; no turno que alcança o limite, a conversa encerra com 1 chamada.
 - **Falha da consulta ao Pinecone:** o visitante recebe o aviso técnico de hoje, e o contador não soma nem zera.
 - **Duas mensagens simultâneas na mesma conversa:** o incremento do contador é atômico no banco, para que nenhum turno se perca.
 - **Valor inválido em `ABUSE_NO_PROGRESS_TURNS`:** o limite é 6, sem erro na inicialização.
@@ -428,6 +429,7 @@ No caso registrado em 04/12/2026, a sequência fica assim:
 - Contar mensagens ruins ou turnos sem avanço entre etapas diferentes: o avanço de etapa zera a sequência e o contador de turnos sem avanço.
 - Mudar a regra que zera a sequência de mensagens ruins: a mensagem válida continua zerando.
 - Limite total de mensagens por conversa: o teto vem dos turnos sem avanço, e uma conversa que avança termina em `qualified` ou `rejected`, com no máximo cerca de 18 mensagens (5 turnos sem avanço em cada uma das 3 etapas, mais as 3 respostas que avançam).
+- Conversa presa numa falha persistente do Pinecone: os turnos que vão à consulta não contam para F07. Cada um custa 1 chamada de chat (a análise) e recebe o aviso técnico até a consulta voltar a funcionar.
 - Atacante que avança a etapa: quem responde o que o agente pede a cada poucos turnos leva a conversa a `qualified` ou `rejected` sem nenhum encerramento por abuso, sem strike, e recomeça. O IP desse visitante continua limitado só pelas 60 mensagens por dia e pela cota global.
 
 **Canais**
@@ -507,13 +509,13 @@ graph TD
 - [ ] Com o campo ausente, com valor não booleano ou com JSON inválido, a análise não soma à sequência nem encerra a conversa.
 - [ ] Uma mensagem marcada por F01 e pela análise soma 1, não 2.
 - [ ] O prompt da análise contém o critério e os exemplos verdadeiros e falsos desta seção.
-- [ ] Um turno com mensagem válida continua fazendo exatamente 2 chamadas de chat.
+- [ ] Um turno com mensagem válida que não encerra a conversa continua fazendo exatamente 2 chamadas de chat.
 - [ ] Com a sequência em 2 e o contador de turnos sem avanço de F07 em 5, uma mensagem marcada como sem sentido encerra uma vez só, com a regra `gibberish`, 1 chamada de chat, `streak=3` no log e o contador gravado em 6. Com `DEMO_MODE=1`, gera 1 strike, não 2.
 - [ ] A sequência "oi", "1oy2io15", "oi", "1o2i6u1", "1o5uio1u", "tudo bem?", com as mensagens de letras aleatórias marcadas como sem sentido, ainda encerra no 6º turno com a regra `no_progress` (sequência 1, 0, 1, 2 nos turnos 2 a 5).
 
 ### F04. Strikes por IP e bloqueio de 7 dias
 - [ ] Com `DEMO_MODE=1`, o 1º e o 2º encerramentos do mesmo IP registram 1 e 2 strikes, sem `ipBlocked` na resposta.
-- [ ] O strike vem do evento de encerramento de F02 e não depende da regra: encerramentos com as regras `repetition`, `no_text`, `gibberish` e `no_progress` geram 1 strike cada.
+- [ ] O strike vem do evento de encerramento de F02 e não depende da regra: eventos de encerramento com as regras `repetition` e `no_text`, e eventos sintéticos com `gibberish` e `no_progress` (regras que nascem em F03 e F07), geram 1 strike cada. A prova com encerramentos reais por `no_progress` está na integração F07 → F04.
 - [ ] A mensagem de bloqueio começa com "Seu IP foi bloqueado por insistência em conversas que não avançam. 🙏".
 - [ ] O 3º encerramento em 7 dias responde 200 com a despedida, `ipBlocked: true` e `blockMessage`.
 - [ ] Depois do bloqueio, POST do mesmo IP responde 403 com a mensagem de bloqueio. Os contadores por minuto, por dia e global não mudam, e o serviço não é chamado.
@@ -548,10 +550,10 @@ graph TD
 - [ ] Com o contador em 4, a análise mockada devolvendo o nome faz a etapa avançar, o contador zera, e só o 6º turno seguido sem avanço a partir dali encerra.
 - [ ] Cinco turnos seguidos sem avanço não encerram: o agente responde com 2 chamadas em cada um, e o contador gravado é 5.
 - [ ] A sequência "oi", "1oy2io15", "oi", "1o2i6u1", "1o5uio1u", "tudo bem?" encerra no 6º turno com a regra `no_progress`.
-- [ ] Uma mensagem que F01 classifica como ruim no 6º turno sem avanço e que também completa a sequência de F02 encerra uma vez só, com a regra de F01 (`repetition` ou `no_text`) e 0 chamadas ao LLM. Com `DEMO_MODE=1`, gera 1 strike, não 2.
+- [ ] Uma mensagem que F01 classifica como ruim no 6º turno sem avanço e que também completa a sequência de F02 encerra uma vez só, com a regra de F01 (`repetition` ou `no_text`) e 0 chamadas ao LLM. O contador de turnos sem avanço gravado continua 5. Com `DEMO_MODE=1`, gera 1 strike, não 2.
 - [ ] Com `DEMO_MODE=1`, o encerramento por `no_progress` registra 1 strike para o hash do IP da requisição.
 - [ ] Na etapa do motivo, com um motivo já gravado depois de uma falha do Pinecone e o contador em 5, a mensagem "oi" vai à consulta ao Pinecone e não é encerrada por F07. Se a consulta falha de novo, o contador continua 5 e o visitante recebe o aviso técnico.
-- [ ] Com a análise mockada devolvendo JSON inválido (falha que não é do provedor), o agente responde com 2 chamadas e o contador soma 1.
+- [ ] Com a análise mockada devolvendo JSON inválido (falha que não é do provedor) e o contador em 3, o agente responde com 2 chamadas e o contador vai a 4. Com o contador em 5, a mesma falha encerra a conversa com a regra `no_progress` e 1 chamada.
 - [ ] No encerramento por `no_progress`, o contador é gravado com o valor do limite e a sequência de mensagens ruins com o valor calculado no turno. Um nome extraído pela análise nesse turno não é gravado.
 - [ ] A sequência de mensagens ruins continua zerando com mensagem válida: na etapa do motivo, depois de "35" aceito como idade, as mensagens "35", "35", "Por que precisa da idade?", "35" e "35" não encerram a conversa (sequência 1, 2, 0, 0, 1; contador de turnos sem avanço 5).
 - [ ] Com o contador em 5, uma mensagem que extrai o motivo vai à consulta ao Pinecone e não é encerrada por F07. Se a consulta falha, o contador continua 5.
