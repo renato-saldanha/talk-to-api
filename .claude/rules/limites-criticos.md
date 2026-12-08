@@ -9,7 +9,7 @@ Constante com limite de domínio é nomeada no topo do módulo (nunca `if x > 50
 
 | Recurso | Limite | Ação / origem |
 |---|---|---|
-| Mensagens ruins seguidas que encerram a conversa | 3 (`ABUSE_BAD_STREAK`) | encerra com status `abuse`; só inteiro decimal maior ou igual a 1 vale (espaços nas pontas ignorados), qualquer outro valor cai em 3 / PRD §6 F02 |
+| Mensagens ruins seguidas que encerram a conversa | 3 (`ABUSE_BAD_STREAK`) | encerra com status `abuse`; só inteiro decimal maior ou igual a 1 vale (espaços nas pontas ignorados), qualquer outro valor cai em 3 / PRD §6 F02, F07 |
 | Turnos seguidos sem avanço de etapa que encerram a conversa | 6 (`ABUSE_NO_PROGRESS_TURNS`) | encerra com status `abuse` e regra `no_progress`; só inteiro decimal maior ou igual a 1 vale (espaços nas pontas ignorados), qualquer outro valor cai em 6 / PRD §6 F07 |
 | Strikes que bloqueiam o IP | 3 em 7 dias (`ABUSE_STRIKES_TO_BLOCK`, `ABUSE_BLOCK_DAYS`) | bloqueio do IP; valores inválidos caem no padrão / PRD §6 F04 |
 | Duração do bloqueio | 7 dias (`ABUSE_BLOCK_DAYS`) | contados do strike que completou o limite; ao terminar, os strikes anteriores deixam de contar / PRD §6 F04 |
