@@ -150,7 +150,7 @@ Cada gate precisa passar para a funcionalidade ser considerada pronta.
   | 5511900000725 | "Renato", "35", "35", "35", "Por que precisa da idade?" e "35" | 35 | 1 | 5 |
 
 #### `API-CONTADOR-04` — dois turnos simultâneos somam 2
-- given: (default), and a conversa `5511900000726` já recebeu "oi" (contador 1); a partir daí, o dublê do modelo de chat espera 300 ms antes de cada resposta, para que os dois turnos se sobreponham
+- given: (default), and a conversa `5511900000726` já recebeu "oi" (contador 1); a partir daí, o dublê do modelo de chat segura a resposta da análise de cada turno até que as duas análises tenham sido pedidas (uma trava por promessa, sem espera por tempo), para que os dois turnos se sobreponham
 - when: `POST /conversations/5511900000726/messages` com `{ "content": "tudo bem?" }` e com `{ "content": "como funciona?" }` são enviadas ao mesmo tempo
 - then:
   - as duas respostas são 200, com `content` "Resposta do agente." e `conversation.status` `"active"`
@@ -361,6 +361,7 @@ Cada gate precisa passar para a funcionalidade ser considerada pronta.
   - a subseção "Proteção contra abuso" descreve o encerramento no 6º turno seguido sem avanço de etapa, qualquer que seja o conteúdo das mensagens, com 1 chamada de chat (a análise) no turno que encerra
   - a seção "Funcionalidades" cita o encerramento por turnos sem avanço
   - a tabela de variáveis de ambiente tem uma linha `ABUSE_NO_PROGRESS_TURNS` com o padrão `6`
+  - a seção "Limitações conhecidas e próximos passos" não diz mais que quem alterna mensagens válidas e ruins nunca atinge o limite
 
 #### `DOC-DOCUMENTACAO-02` — CHANGELOG registra a mudança
 - given: o repositório com a funcionalidade entregue

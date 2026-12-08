@@ -83,7 +83,7 @@ flowchart TD
 | D-17 | Quality gates: `npm run lint`, `npm run format:check`, `npm run build`, `npm test`, `npm run test:e2e` (com `npx prisma generate` antes, como na CI) | `.claude/rules/core.md` (Comandos) | decided | PRD §6 F07 |
 | D-18 | Filtro de critérios entre funcionalidades: sai do contrato o critério "Com `DEMO_MODE=1`, o encerramento por `no_progress` registra 1 strike para o hash do IP da requisição" (o strike é da F04, fora do fecho de dependências da F07). O critério da precedência fica: o trecho "gera 1 strike, não 2" é provado pelo evento de encerramento da F02 emitido uma vez (`SVC-EVENTO-02`), que é o que a F04 consome | SKILL.md Step 4.3; PRD §8; PRD §9 F04 ("O strike vem do evento de encerramento de F02") | needs owner | PRD §9 F07 |
 | D-19 | A migration é aplicada na Neon pelo dono antes do merge (estágio `(owner)` do plano), como manda o passo de deploy do README | PRD §6 F07 (Dados novos); `dados.md`; `zonas-vermelhas.md` | decided | PRD §6 F07 |
-| D-20 | Documentação: README (subseção "Proteção contra abuso", "Funcionalidades", tabela de variáveis, diagrama do grafo com o nó `abuseClose` e caminho da requisição), CHANGELOG em `[Unreleased]` e `ABUSE_NO_PROGRESS_TURNS=6` no `.env.example` | PRD §6 F07 (Documentação); Regra 23 | decided | PRD §6 F07 |
+| D-20 | Documentação: README (subseção "Proteção contra abuso", "Funcionalidades", tabela de variáveis, diagrama do grafo com o nó `abuseClose`, caminho da requisição e, em "Limitações conhecidas e próximos passos", a frase "Quem alterna mensagens válidas e ruins nunca atinge o limite", que a F07 torna falsa), CHANGELOG em `[Unreleased]` e `ABUSE_NO_PROGRESS_TURNS=6` no `.env.example` | PRD §6 F07 (Documentação); Regra 23 | decided | PRD §6 F07 |
 | D-21 | Preparação para a F03: `closureRule` só admite `"no_progress"`; a F03 acrescenta `"gibberish"` e a precedência no mesmo nó | PRD §6 F03, F07 | decided | PRD §6 F03 |
 | D-22 | As sondas rodaram no Node 24.11.1, o único instalado; a CI usa o Node 20 | ambiente | assumed | — |
 
@@ -383,9 +383,9 @@ sed -i 's/env("DATABASE_URL")/env("F07_PROBE_DATABASE_URL")/' "$tmp/prisma/schem
 npx prisma migrate deploy --schema "$tmp/prisma/schema.prisma" 2>&1 | grep -E "migrations found|successfully applied|Error"
 
 psql <<'SQL'
-INSERT INTO conversations (id, "phoneNumber", status, "funnelStep", name, "badStreak", "lastActivity")
-VALUES ('00000000-0000-0000-0000-000000000701', '5511900000701', 'active', 'collect_age', 'Ana', 0, now()),
-       ('00000000-0000-0000-0000-000000000702', '5511900000702', 'abuse', 'collect_purchase_reason', 'Bruno', 3, now());
+INSERT INTO conversations (id, "phoneNumber", status, "funnelStep", name, "badStreak", "lastActivity", "finishedAt")
+VALUES ('00000000-0000-0000-0000-000000000701', '5511900000701', 'active', 'collect_age', 'Ana', 0, now(), NULL),
+       ('00000000-0000-0000-0000-000000000702', '5511900000702', 'abuse', 'collect_purchase_reason', 'Bruno', 3, now(), now());
 INSERT INTO messages (id, "conversationId", role, content)
 VALUES ('00000000-0000-0000-0000-000000000711', '00000000-0000-0000-0000-000000000701', 'user', 'Ana');
 SQL

@@ -27,7 +27,7 @@
 
 **7. Contador e encerramento no turno** - No serviço de conversas, passar o contador e o limite ao agente, encerrar pelo encerramento da F02 com a regra de turnos sem avanço quando o grafo decide, com o contador no limite, a sequência do turno e sem os dados extraídos, e gravar o contador no fim dos demais turnos. O fluxo está na Section 2 e em D-07 a D-10 da spec.
 
-**8. README** - Documentar a regra na subseção de proteção contra abuso e atualizar as funcionalidades, a tabela de variáveis, o diagrama do grafo e o caminho da requisição. Os trechos estão em D-20 da spec.
+**8. README** - Documentar a regra na subseção de proteção contra abuso e atualizar as funcionalidades, a tabela de variáveis, o diagrama do grafo, o caminho da requisição e a limitação conhecida que a regra nova torna falsa. Os trechos estão em D-20 da spec.
 
 **9. CHANGELOG e exemplo de ambiente** - Acrescentar à seção de mudanças ainda não lançadas o encerramento por turnos sem avanço, a variável e a migration, e incluir a variável no exemplo de ambiente.
 

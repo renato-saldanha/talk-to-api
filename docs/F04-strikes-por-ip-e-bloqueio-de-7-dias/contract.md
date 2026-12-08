@@ -298,6 +298,7 @@ Cada gate precisa passar para a funcionalidade ser considerada pronta.
   - no banco, a conversa fica com `status` `abuse` e `finishedAt` preenchido
   - uma linha de `console.error` contém `ipHash=3da2494838d0e7bd` e `conversationId=<id da conversa no banco>`
   - nenhuma linha capturada contém `203.0.113.71`
+- notes: a falha é provocada em `UsageLimitService.recordStrike` (spec Section 5), que rejeita com um erro no turno do `when`
 
 #### `API-FALHAS-02` — falha ao ler o bloqueio no guard: erro interno, sem LLM
 - given: (default), and a leitura da situação de bloqueio em `usage_counters` falha com um erro
@@ -307,6 +308,7 @@ Cada gate precisa passar para a funcionalidade ser considerada pronta.
   - o dublê do agente não registra nenhuma chamada
   - `usage_counters` continua sem nenhuma linha
   - `conversations` não tem conversa do telefone `5511900000502`
+- notes: a falha é provocada em `UsageLimitService.getBlockStatus` (spec Section 5), que rejeita com um erro
 
 ### Logs
 
