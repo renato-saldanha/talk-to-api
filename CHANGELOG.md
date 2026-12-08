@@ -17,6 +17,7 @@
 - Provedor de IA sem crédito ou com limite de gasto atingido responde `503` "Demonstração temporariamente indisponível: o provedor de IA está sem crédito". Antes, os nós do grafo engoliam o `InsufficientQuotaError` do LangChain, que chega sem status, e o lead recebia um `200` genérico, ou um `500` com o texto da OpenAI quando o erro chegava ao controller. Os demais códigos de cobrança da OpenAI (`credit_balance_exhausted` e os limites de gasto da organização, do projeto e da chave), que chegam como `429`, também viram `503`, em vez do aviso de cota.
 - Um erro não traduzido no turno responde `500` com uma mensagem genérica, sem devolver ao cliente o texto do erro.
 - Os logs de falha do turno (controller e nós do grafo) registram só a classe, o status, o código e o tipo do erro, sem a mensagem nem o corpo da resposta do provedor. O controller passa a registrar também as falhas traduzidas em `429` e `503`, que antes não iam para o log.
+- O log de falhas descarta um código ou tipo com prefixo de chave (`sk-`, `pcsk_`, `AIza`, `gsk_`) também quando ele vem depois de um separador (`Bearer:sk-…`, `invalid_key_sk-…`) ou com maiúsculas trocadas. Antes, só o prefixo no começo do valor, na caixa exata, era descartado.
 
 ### Changed
 - `POST /conversations/:phoneNumber/messages` responde `200` em todo turno processado (antes `201`). Conversa `abuse` recusa novas mensagens com `409`.
