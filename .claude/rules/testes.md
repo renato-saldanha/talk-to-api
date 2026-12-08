@@ -19,8 +19,8 @@ paths:
 - **Teste de integração** com git, arquivos ou rede usa diretório temporário e nunca toca o repositório real. Rede real só em teste marcado e fora da verificação padrão.
 - **Teste que depende de ferramenta ausente** se adapta ou pula **com motivo explícito**; nunca falha por acidente nem passa em silêncio.
 - Dado de teste é sintético (Regra 28).
-- **LLM mockado e chamadas contadas:** os testes do serviço de conversas rodam com o LLM mockado e contam as chamadas aos mocks: 0 no encerramento decidido pelo código, no máximo 1 (a análise) quando a decisão vem do texto sem sentido, 0 em requisição de IP bloqueado. (fonte: PRD §4)
+- **LLM mockado e chamadas contadas:** os testes do serviço de conversas rodam com o LLM mockado e contam as chamadas aos mocks: 0 no encerramento decidido pelo código, no máximo 1 (a análise) quando a decisão vem do texto sem sentido ou do turno sem avanço, 0 em requisição de IP bloqueado. (fonte: PRD §4)
 - **Guard com contador mockado:** requisição de IP bloqueado faz 0 incrementos nos contadores por minuto, por dia e global. (fonte: PRD §4)
 - **Classificação sem dublê:** os testes da função de classificação de mensagens rodam sem mock de banco nem de LLM. (fonte: PRD §9)
-- **Visitante legítimo:** os 4 cenários do README (motivo forte, motivo vago, data de nascimento no lugar da idade, uma pergunta sobre a idade) nunca terminam em `abuse`. (fonte: PRD §9)
+- **Visitante legítimo:** os 4 cenários do README (motivo forte, motivo vago, data de nascimento no lugar da idade, uma pergunta sobre a idade) nunca terminam em `abuse`, nem conversas com até 5 turnos seguidos sem avanço de etapa. (fonte: PRD §9)
 - **Interface conferida à mão:** encerramento e bloqueio na interface são verificados manualmente, rodando local com `DEMO_MODE=1`, antes do merge. (fonte: PRD §4)

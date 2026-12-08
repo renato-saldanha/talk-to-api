@@ -235,13 +235,13 @@ No caso registrado em 04/12/2026, a sequência fica assim:
 - O prompt define o critério: o campo só é verdadeiro quando a mensagem não forma palavras reconhecíveis em nenhuma língua, como teclado batido ou letras aleatórias.
   - Exemplos verdadeiros: "asdasidjasjh", "(*usadl", "qwertyuiop", "jdjdjdjd".
   - Exemplos falsos: nomes ("Renato", "Xu"), números ("35"), respostas curtas ("sim", "não sei", "ok"), perguntas, mensagens fora do assunto, palavrões e erros de digitação ("qero sai do alugel").
-- Campo ausente, valor não booleano ou JSON inválido contam como falso. Uma falha de parsing nunca encerra a conversa.
+- Campo ausente, valor não booleano ou JSON inválido contam como falso. Uma falha de parsing nunca encerra a conversa por texto sem sentido; o turno continua contando como turno sem avanço em F07.
 - Da mensagem marcada como sem sentido não se extrai nome, idade nem motivo.
 - Uma mensagem que F01 já classificou como ruim não conta de novo: cada mensagem soma no máximo 1 à sequência.
 - Se a mensagem é sem sentido e a sequência atual + 1 alcança o limite, o grafo termina o turno sem chamar a geração de resposta, no mesmo ponto de encerramento criado por F07, e F02 aplica o encerramento com a regra `gibberish`.
 - **Precedência sobre F07:** se no mesmo turno a mensagem sem sentido completa a sequência e o contador de turnos sem avanço de F07 alcança o limite, há um só encerramento e um só strike, com a regra `gibberish`. O log traz `streak=<n>`, e o contador de F07 é gravado com o valor que alcançou o limite.
 - Abaixo do limite, a mensagem sem sentido soma 1 à sequência e o agente responde normalmente, com as 2 chamadas de hoje.
-- Um turno que não encerra a conversa continua fazendo exatamente 2 chamadas de chat.
+- Um turno que não encerra a conversa e não termina numa falha da consulta ao Pinecone continua fazendo exatamente 2 chamadas de chat. O turno em que a consulta falha faz 1 (a análise), como hoje.
 
 **Experience:**
 - Até a 3ª mensagem sem sentido seguida, o visitante não percebe diferença. As duas primeiras recebem resposta do agente pedindo a informação da etapa, e a terceira recebe a despedida fixa de F02.
@@ -407,8 +407,10 @@ No caso registrado em 04/12/2026, a sequência fica assim:
 ## 7. Out of Scope
 
 **Erros do provedor de IA**
-- Corrigir o 500 do `insufficient_quota` (o LangChain trata o crédito esgotado como erro sem status) e registrar em log o código do erro da OpenAI. Isso fica para uma mudança separada.
-- Trocar o texto "A cota gratuita do provedor de IA foi atingida".
+- O tratamento do crédito esgotado e o log das falhas do provedor ficam fora deste PRD. Foram entregues numa mudança separada (PR #28, 07/12/2026):
+  - o `insufficient_quota`, que antes virava 500, responde 503 com aviso de falta de crédito;
+  - o log das falhas leva só identificadores do erro (nome, status, código e tipo), sem o texto do provedor nem do lead;
+  - o texto "A cota gratuita do provedor de IA foi atingida" foi trocado.
 
 **Limites existentes**
 - Mudar os valores padrão dos limites por minuto (6), por dia (60) e global (300).
@@ -506,10 +508,10 @@ graph TD
 ### F03. Detecção de texto sem sentido na análise
 - [ ] Com a sequência em 2 e a análise mockada devolvendo o campo verdadeiro para "asdasidjasjh", o turno encerra com a regra `gibberish`. A análise é chamada 1 vez, e a geração de resposta nenhuma.
 - [ ] Com a sequência em 0 e o campo verdadeiro, a sequência vai a 1, a resposta é gerada e nenhum dado é extraído da mensagem.
-- [ ] Com o campo ausente, com valor não booleano ou com JSON inválido, a análise não soma à sequência nem encerra a conversa.
+- [ ] Com o campo ausente, com valor não booleano ou com JSON inválido, e o contador de turnos sem avanço abaixo de (limite − 1), a análise não soma à sequência nem encerra a conversa.
 - [ ] Uma mensagem marcada por F01 e pela análise soma 1, não 2.
 - [ ] O prompt da análise contém o critério e os exemplos verdadeiros e falsos desta seção.
-- [ ] Um turno com mensagem válida que não encerra a conversa continua fazendo exatamente 2 chamadas de chat.
+- [ ] Um turno com mensagem válida que não encerra a conversa nem termina numa falha da consulta ao Pinecone continua fazendo exatamente 2 chamadas de chat.
 - [ ] Com a sequência em 2 e o contador de turnos sem avanço de F07 em 5, uma mensagem marcada como sem sentido encerra uma vez só, com a regra `gibberish`, 1 chamada de chat, `streak=3` no log e o contador gravado em 6. Com `DEMO_MODE=1`, gera 1 strike, não 2.
 - [ ] A sequência "oi", "1oy2io15", "oi", "1o2i6u1", "1o5uio1u", "tudo bem?", com as mensagens de letras aleatórias marcadas como sem sentido, ainda encerra no 6º turno com a regra `no_progress` (sequência 1, 0, 1, 2 nos turnos 2 a 5).
 

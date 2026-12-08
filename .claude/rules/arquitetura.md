@@ -23,3 +23,4 @@ Direção permitida: `conversations` → `agents`, `services`, `core`; `agents` 
 - Configuração vem de um único ponto; variável nova entra no mesmo lugar em que as outras são documentadas.
 - A classificação de mensagens ruins roda antes de qualquer chamada ao LLM, para toda mensagem de uma conversa ativa. (fonte: PRD §6 F01)
 - A detecção de texto sem sentido reaproveita a chamada de análise que já existe: nenhuma chamada nova ao LLM. (fonte: PRD §6 F03)
+- O grafo recebe do serviço a etapa do início do turno, o contador de turnos sem avanço e o limite, e só devolve a decisão de encerrar; quem grava é o serviço. (fonte: PRD §6 F07)
