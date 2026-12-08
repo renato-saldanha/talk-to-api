@@ -378,5 +378,24 @@ describe("provider-errors", () => {
       );
       expect(dropped).toEqual([]);
     });
+
+    // O mesmo lado da fronteira, na classe: cada segredo gerado acima colado a uma letra ou dígito, sem novos sorteios.
+    // Fica no log por escolha (limite registrado junto do KEY_PREFIX), e o teste reprova a fronteira quebrada em
+    // qualquer um dos prefixos.
+    const GLUE = "abcxyz019";
+    const gluedCodes = shapedSecrets.map(
+      (secret, i) => `${GLUE[i % GLUE.length]}${secret}`,
+    );
+
+    it("deixa no log o prefixo colado a uma letra ou dígito, em todos os prefixos", () => {
+      const dropped = gluedCodes.filter(
+        (code) =>
+          !failureLogLine("Contexto", { status: 429, code }).includes(
+            ` code=${code} `,
+          ),
+      );
+      expect(gluedCodes.length).toBe(100);
+      expect(dropped).toEqual([]);
+    });
   });
 });
