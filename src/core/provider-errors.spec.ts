@@ -332,5 +332,51 @@ describe("provider-errors", () => {
       });
       expect(leaks).toEqual([]);
     });
+
+    // O mesmo segredo embutido depois de um separador que o formato de token aceita, ou com maiúsculas trocadas.
+    // Derivado dos segredos acima, sem novos sorteios.
+    const SEPARATORS = ["Bearer:", "invalid_key_", "key.", "x-"];
+    const disguisedSecrets = shapedSecrets.flatMap((secret, i) => {
+      const prefix = KEY_PREFIXES.find((p) => secret.startsWith(p)) ?? "";
+      return [
+        `${SEPARATORS[i % SEPARATORS.length]}${secret}`,
+        secret.toUpperCase(),
+        `${prefix.toUpperCase()}${secret.slice(prefix.length)}`,
+      ];
+    });
+
+    it("os segredos disfarçados têm formato de token, para o teste seguinte não ser vazio", () => {
+      expect(disguisedSecrets.length).toBe(300);
+      expect(
+        disguisedSecrets.filter(
+          (secret) => !/^[A-Za-z0-9_.:-]{1,64}$/.test(secret),
+        ),
+      ).toEqual([]);
+    });
+
+    it("nunca leva para a linha um segredo embutido ou com maiúsculas trocadas, em nenhum campo", () => {
+      const leaks = disguisedSecrets.filter((secret) => {
+        const error = Object.assign(new Error(secret), {
+          name: secret,
+          status: secret,
+          code: secret,
+          type: secret,
+          error: { code: secret, type: secret },
+        });
+        return failureLogLine("Contexto", error).includes(secret);
+      });
+      expect(leaks).toEqual([]);
+    });
+
+    it("mantém um code legítimo que só contém as letras de um prefixo no meio de uma palavra", () => {
+      const legit = ["risk-high", "task-timeout", "disk_full", "whisk-gsk"];
+      const dropped = legit.filter(
+        (code) =>
+          !failureLogLine("Contexto", { status: 429, code }).includes(
+            ` code=${code} `,
+          ),
+      );
+      expect(dropped).toEqual([]);
+    });
   });
 });

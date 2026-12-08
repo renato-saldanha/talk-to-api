@@ -121,8 +121,10 @@ export function isProviderError(error: unknown): boolean {
 // ou dados da conta e nunca entram (integracoes.md §Integrações externas). Valor fora deste formato vira "-".
 const SAFE_LOG_TOKEN = /^[A-Za-z0-9_.:-]{1,64}$/;
 // Uma chave cabe no formato acima; estes são os prefixos das chaves da OpenAI, do Pinecone, do Google e da Groq
-// (Regra 27). Um segredo sem prefixo conhecido ainda passaria, mas code e type vêm do provedor, não do lead.
-const KEY_PREFIX = /^(sk-|pcsk_|AIza|gsk_)/;
+// (Regra 27), no começo do valor ou depois de um separador ("Bearer:sk-…", "invalid_key_sk-…"), em qualquer caixa.
+// Um prefixo no meio de uma palavra ("risk-high") não conta. Um segredo sem prefixo conhecido ainda passaria, mas
+// code e type vêm do provedor, não do lead.
+const KEY_PREFIX = /(^|[^A-Za-z0-9])(sk-|pcsk_|AIza|gsk_)/i;
 
 function safeToken(value: unknown): string | undefined {
   if (typeof value === "number" && Number.isInteger(value)) {
