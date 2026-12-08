@@ -15,6 +15,6 @@ paths:
 - **Migração aplicada nunca é editada;** mudança é migração nova.
 - **Zero, ausência de dado e erro são três coisas distintas,** com três mensagens.
 - **A data de referência do dado é sempre rastreável** (de quando é a informação que o usuário recebe).
-- **Migration aditiva.** Campo ou valor de enum novo entra por migration aditiva, que aplica num banco com conversas existentes; a migration é aplicada na Neon antes do merge, como manda o passo de deploy do README. (fonte: PRD §6 F02)
+- **Migration aditiva.** Campo ou valor de enum novo entra por migration aditiva, que aplica num banco com conversas existentes; a migration é aplicada na Neon antes do merge, como manda o passo de deploy do README. (fonte: PRD §6 F02, F07)
 - **Strikes e bloqueios em `usage_counters`.** Ficam na tabela de contadores, sem migration nova, chaveados pelo hash do IP. (fonte: PRD §6 F04)
-- **Gravação do encerramento de uma vez.** Status `abuse`, etapa inalterada, `finishedAt` e `lastActivity` com o momento atual e a despedida no histórico, numa única gravação. (fonte: PRD §6 F02)
+- **Gravação do encerramento de uma vez.** Status `abuse`, etapa inalterada, `finishedAt` e `lastActivity` com o momento atual e a despedida no histórico, numa única gravação. No encerramento por `no_progress`, o contador de turnos sem avanço recebe o valor do limite e os dados extraídos pela análise no turno não são gravados. (fonte: PRD §6 F02, F07)

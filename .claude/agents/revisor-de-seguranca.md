@@ -50,7 +50,7 @@ Você é o revisor de segurança deste projeto. Revisa **somente leitura**: não
 
 ### Guard e custo
 - O bloqueio do IP é checado antes dos contadores, e o 403 não incrementa nada nem chega ao serviço (Regra 11).
-- Nenhum caminho de encerramento ou de IP bloqueado chama o LLM (Regras 5, 8).
+- Encerramento decidido pelo código e requisição de IP bloqueado fazem 0 chamadas ao LLM; encerramento decidido pela análise faz 1 e não chama a geração de resposta (Regras 5, 8).
 
 ## Como julgar
 

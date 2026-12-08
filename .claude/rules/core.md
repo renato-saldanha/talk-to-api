@@ -6,7 +6,7 @@ description: Visão geral do produto, stack, arquitetura, estrutura e comandos d
 ## Projeto
 
 talk-to-api é um agente de pré-triagem de financiamento imobiliário: conversa com o lead, coleta nome, idade e motivo da compra e decide se ele é qualificado. A demonstração pública roda na Vercel (https://talk-to-api-pi.vercel.app), e cada mensagem gasta crédito da OpenAI pago pelo dono.
-Fonte da verdade da iniciativa atual: `docs/prd/protecao-contra-abuso.md` (proteção contra abuso, F01 a F06), com o progresso em `docs/prd/prd_progress.json`. Spec, plano e contrato de cada funcionalidade ficam em `docs/F<ID>-<slug>/`.
+Fonte da verdade da iniciativa atual: `docs/prd/protecao-contra-abuso.md` (proteção contra abuso, F01 a F07), com o progresso em `docs/prd/prd_progress.json`. Spec, plano e contrato de cada funcionalidade ficam em `docs/F<ID>-<slug>/`.
 
 ## Arquitetura
 

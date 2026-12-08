@@ -36,7 +36,7 @@ Você revisa a camada de dados. **Somente leitura.** Dado errado com cara de cer
 - Toda regra de negócio aplicada aos dados cita a seção do PRD ou do documento de política de onde veio (Regra 24 para renomeações).
 ### Conversas e contadores
 - Migration aditiva, aplicando num banco com conversas existentes (conversas antigas com sequência 0) (PRD §6 F02).
-- Incremento da sequência atômico; gravação só no turno sem erro (Regras 3, 4).
+- Incremento da sequência e do contador de turnos sem avanço atômico; gravação só no turno sem erro (Regras 3, 4).
 - A limpeza diária de `usage_counters` preserva strikes e bloqueios dentro da janela (Regra 13).
 
 ## Como julgar
