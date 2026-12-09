@@ -275,10 +275,11 @@ class InMemoryConversationStore {
   ): Promise<Conversation> {
     for (const [field, value] of Object.entries(data)) {
       if (value === undefined) continue;
-      if (field === "badStreak" && typeof value === "object") {
-        this.conversation.badStreak += (
-          value as { increment: number }
-        ).increment;
+      if (
+        (field === "badStreak" || field === "noProgressTurns") &&
+        typeof value === "object"
+      ) {
+        this.conversation[field] += (value as { increment: number }).increment;
       } else {
         (this.conversation as unknown as Record<string, unknown>)[field] =
           value;

@@ -937,4 +937,361 @@ describe("ConversationsService", () => {
       },
     );
   });
+
+  describe("turnos sem avanço (F07)", () => {
+    const originalTurnsLimit = process.env.ABUSE_NO_PROGRESS_TURNS;
+    const originalBadStreak = process.env.ABUSE_BAD_STREAK;
+    let warnSpy: jest.SpyInstance;
+    let errorSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      delete process.env.ABUSE_NO_PROGRESS_TURNS;
+      delete process.env.ABUSE_BAD_STREAK;
+      warnSpy = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+      errorSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      warnSpy.mockRestore();
+      errorSpy.mockRestore();
+      for (const [name, value] of [
+        ["ABUSE_NO_PROGRESS_TURNS", originalTurnsLimit],
+        ["ABUSE_BAD_STREAK", originalBadStreak],
+      ] as const) {
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
+      }
+    });
+
+    // O último item de `leadMessages` é a mensagem do turno.
+    const setup = (options: {
+      leadMessages: string[];
+      noProgressTurns: number;
+      badStreak?: number;
+      funnelStep?: FunnelStep;
+      agent?: Record<string, unknown>;
+    }) => {
+      const funnelStep = options.funnelStep ?? FunnelStep.collect_name;
+      const conversation = {
+        ...mockConversation,
+        funnelStep,
+        badStreak: options.badStreak ?? 0,
+        noProgressTurns: options.noProgressTurns,
+      };
+      const history = options.leadMessages.flatMap((content, i) => [
+        { id: `u${i}`, role: "user", content },
+        ...(i < options.leadMessages.length - 1
+          ? [{ id: `a${i}`, role: "assistant", content: "ok" }]
+          : []),
+      ]);
+
+      jest
+        .spyOn(conversationService, "findOrCreateConversation")
+        .mockResolvedValue(conversation);
+      jest.spyOn(conversationService, "createMessage").mockResolvedValue({
+        id: `u${options.leadMessages.length - 1}`,
+      } as any);
+      jest
+        .spyOn(conversationService, "getMessages")
+        .mockResolvedValue(history as any);
+      jest.spyOn(conversationService, "closeForAbuse").mockResolvedValue(true);
+      jest
+        .spyOn(conversationService, "updateConversation")
+        .mockResolvedValue(conversation);
+      jest.spyOn(langGraphAgent, "processMessage").mockResolvedValue({
+        phoneNumber: "5511999999999",
+        messages: [],
+        name: null,
+        age: null,
+        purchaseReason: null,
+        qualified: null,
+        funnelStep,
+        response: "Resposta do agente.",
+        closureRule: null,
+        pineconeFailed: false,
+        ...options.agent,
+      } as any);
+    };
+
+    const lastUpdate = () =>
+      (conversationService.updateConversation as jest.Mock).mock.calls.at(
+        -1,
+      )[1];
+
+    it("passa ao agente o contador e o limite de turnos sem avanço", async () => {
+      setup({ leadMessages: ["oi"], noProgressTurns: 3 });
+
+      await service.processMessage("5511999999999", "oi");
+
+      expect(langGraphAgent.processMessage).toHaveBeenCalledWith(
+        "5511999999999",
+        [{ role: "user", content: "oi" }],
+        expect.objectContaining({ noProgressTurns: 3, noProgressLimit: 6 }),
+      );
+    });
+
+    it("lê ABUSE_NO_PROGRESS_TURNS a cada mensagem", async () => {
+      setup({ leadMessages: ["oi"], noProgressTurns: 0 });
+      process.env.ABUSE_NO_PROGRESS_TURNS = " 8 ";
+
+      await service.processMessage("5511999999999", "oi");
+
+      expect(langGraphAgent.processMessage).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ noProgressLimit: 8 }),
+      );
+    });
+
+    it.each([
+      ["soma 1 sem avanço", {}, { increment: 1 }],
+      ["zera com avanço de etapa", { funnelStep: FunnelStep.collect_age }, 0],
+    ])("%s", async (_name, agent, expected) => {
+      setup({ leadMessages: ["oi"], noProgressTurns: 4, agent });
+
+      await service.processMessage("5511999999999", "oi");
+
+      expect(lastUpdate().noProgressTurns).toEqual(expected);
+      expect(conversationService.closeForAbuse).not.toHaveBeenCalled();
+    });
+
+    it("não grava o contador quando o Pinecone falha", async () => {
+      setup({
+        leadMessages: ["oi"],
+        noProgressTurns: 5,
+        funnelStep: FunnelStep.collect_purchase_reason,
+        agent: { pineconeFailed: true, qualified: null },
+      });
+
+      await service.processMessage("5511999999999", "oi");
+
+      expect(lastUpdate()).not.toHaveProperty("noProgressTurns");
+      expect(lastUpdate()).toHaveProperty("badStreak");
+    });
+
+    it("conta como turno sem avanço qualquer que seja a mensagem", async () => {
+      // Repetição abaixo do limite da sequência soma nos dois contadores.
+      setup({
+        leadMessages: ["oi", "oi"],
+        noProgressTurns: 1,
+        badStreak: 0,
+      });
+
+      await service.processMessage("5511999999999", "oi");
+
+      expect(lastUpdate()).toEqual(
+        expect.objectContaining({
+          badStreak: { increment: 1 },
+          noProgressTurns: { increment: 1 },
+        }),
+      );
+    });
+
+    it("encerra por no_progress com o limite, a sequência do turno e sem os dados extraídos", async () => {
+      setup({
+        leadMessages: ["Renato", "Me chamo Carlos", "Me chamo Carlos"],
+        noProgressTurns: 5,
+        badStreak: 0,
+        funnelStep: FunnelStep.collect_age,
+        agent: {
+          name: "Carlos",
+          funnelStep: FunnelStep.collect_age,
+          closureRule: "no_progress",
+          response: undefined,
+        },
+      });
+      const onAbuseClosed = jest.fn();
+
+      const result = await service.processMessage(
+        "5511999999999",
+        "Me chamo Carlos",
+        { onAbuseClosed },
+      );
+
+      expect(conversationService.closeForAbuse).toHaveBeenCalledTimes(1);
+      expect(conversationService.closeForAbuse).toHaveBeenCalledWith(
+        "1",
+        1,
+        expect.any(Date),
+        ABUSE_FAREWELL_MESSAGE,
+        6,
+      );
+      expect(conversationService.updateConversation).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        type: "text",
+        content: ABUSE_FAREWELL_MESSAGE,
+        conversation: {
+          phoneNumber: "5511999999999",
+          status: Status.abuse,
+          funnelStep: FunnelStep.collect_age,
+          variables: {
+            name: undefined,
+            age: undefined,
+            purchaseReason: undefined,
+          },
+        },
+      });
+      expect(onAbuseClosed).toHaveBeenCalledTimes(1);
+      expect(onAbuseClosed).toHaveBeenCalledWith({
+        conversationId: "1",
+        finishedAt: expect.any(Date),
+        funnelStep: FunnelStep.collect_age,
+        rule: "no_progress",
+        streak: 1,
+        turns: 6,
+      });
+    });
+
+    it("grava a sequência 0 quando a mensagem do turno é válida", async () => {
+      setup({
+        leadMessages: ["oi"],
+        noProgressTurns: 5,
+        badStreak: 2,
+        agent: { closureRule: "no_progress" },
+      });
+
+      await service.processMessage("5511999999999", "oi");
+
+      expect(conversationService.closeForAbuse).toHaveBeenCalledWith(
+        "1",
+        0,
+        expect.any(Date),
+        ABUSE_FAREWELL_MESSAGE,
+        6,
+      );
+    });
+
+    it("grava o limite configurado, não 6, no encerramento", async () => {
+      process.env.ABUSE_NO_PROGRESS_TURNS = "8";
+      setup({
+        leadMessages: ["oi"],
+        noProgressTurns: 7,
+        agent: { closureRule: "no_progress" },
+      });
+
+      await service.processMessage("5511999999999", "oi");
+
+      expect(conversationService.closeForAbuse).toHaveBeenCalledWith(
+        "1",
+        0,
+        expect.any(Date),
+        ABUSE_FAREWELL_MESSAGE,
+        8,
+      );
+    });
+
+    it("escreve o log com turns, sem streak e sem o conteúdo", async () => {
+      setup({
+        leadMessages: ["conteúdo secreto"],
+        noProgressTurns: 5,
+        agent: { closureRule: "no_progress" },
+      });
+
+      await service.processMessage("5511999999999", "conteúdo secreto");
+
+      expect(warnSpy.mock.calls).toEqual([
+        [
+          "Conversa encerrada por abuso conversationId=1 funnelStep=collect_name rule=no_progress turns=6",
+        ],
+      ]);
+    });
+
+    it("a precedência da F02 não muda o contador e não chama o agente", async () => {
+      setup({
+        leadMessages: ["oi", "tudo bem?", "ok", "😀", "👍👍👍", "(*&%"],
+        noProgressTurns: 5,
+        badStreak: 2,
+      });
+      const onAbuseClosed = jest.fn();
+
+      await service.processMessage("5511999999999", "(*&%", { onAbuseClosed });
+
+      expect(langGraphAgent.processMessage).not.toHaveBeenCalled();
+      expect(conversationService.closeForAbuse).toHaveBeenCalledWith(
+        "1",
+        3,
+        expect.any(Date),
+        ABUSE_FAREWELL_MESSAGE,
+      );
+      expect(
+        (conversationService.closeForAbuse as jest.Mock).mock.calls[0],
+      ).toHaveLength(4);
+      expect(onAbuseClosed.mock.calls[0][0]).not.toHaveProperty("turns");
+      expect(warnSpy.mock.calls[0][0]).toContain("rule=no_text streak=3");
+      expect(warnSpy.mock.calls[0][0]).not.toContain("turns=");
+    });
+
+    it("falha do banco no encerramento responde erro, sem gravar o contador", async () => {
+      setup({
+        leadMessages: ["oi"],
+        noProgressTurns: 5,
+        agent: { closureRule: "no_progress" },
+      });
+      (conversationService.closeForAbuse as jest.Mock).mockRejectedValue(
+        new Error("falha do banco"),
+      );
+
+      await expect(
+        service.processMessage("5511999999999", "oi"),
+      ).rejects.toThrow("falha do banco");
+
+      expect(conversationService.updateConversation).not.toHaveBeenCalled();
+      expect(langGraphAgent.processMessage).toHaveBeenCalledTimes(1);
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it("falha do provedor não grava o contador", async () => {
+      setup({ leadMessages: ["oi"], noProgressTurns: 5 });
+      (langGraphAgent.processMessage as jest.Mock).mockRejectedValue(
+        Object.assign(new Error("Rate limit"), { status: 429 }),
+      );
+
+      await expect(
+        service.processMessage("5511999999999", "oi"),
+      ).rejects.toMatchObject({ status: 429 });
+
+      expect(conversationService.updateConversation).not.toHaveBeenCalled();
+      expect(conversationService.closeForAbuse).not.toHaveBeenCalled();
+    });
+
+    it("responde 409 sem log nem evento quando outra requisição já encerrou", async () => {
+      setup({
+        leadMessages: ["oi"],
+        noProgressTurns: 5,
+        agent: { closureRule: "no_progress" },
+      });
+      (conversationService.closeForAbuse as jest.Mock).mockResolvedValue(false);
+      const onAbuseClosed = jest.fn();
+
+      await expect(
+        service.processMessage("5511999999999", "oi", { onAbuseClosed }),
+      ).rejects.toMatchObject({ status: HttpStatus.CONFLICT });
+
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(onAbuseClosed).not.toHaveBeenCalled();
+    });
+
+    it("mantém o encerramento quando o destino do log falha", async () => {
+      setup({
+        leadMessages: ["oi"],
+        noProgressTurns: 5,
+        agent: { closureRule: "no_progress" },
+      });
+      warnSpy.mockImplementation(() => {
+        throw new Error("destino do log indisponível");
+      });
+
+      const result = await service.processMessage("5511999999999", "oi");
+
+      expect(result.conversation.status).toBe(Status.abuse);
+      expect(errorSpy).toHaveBeenCalledWith(
+        "Falha ao registrar o encerramento por abuso conversationId=1",
+      );
+    });
+  });
 });
