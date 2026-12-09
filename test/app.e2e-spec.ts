@@ -13,6 +13,8 @@ import {
 } from "../src/conversations/conversations.service";
 import { PrismaService } from "../src/core/prisma/prisma.service";
 import { ABUSE_FAREWELL_MESSAGE } from "../src/conversations/abuse-closure";
+import { UsageLimitService } from "../src/services/usage-limit.service";
+import { buildBlockMessage } from "../src/services/abuse-block";
 
 describe("App (e2e)", () => {
   let app: INestApplication;
@@ -193,5 +195,149 @@ describe("App (e2e)", () => {
           expect(res.body).toHaveProperty("variables");
         });
     });
+  });
+});
+
+// F04: bloqueio por IP e resposta do 3º strike, com o guard real e o serviço de
+// contadores dublado (a prova contra o PostgreSQL real está em
+// test/integration/usage-limit.db.integration.spec.ts).
+describe("App (e2e): strikes por IP e bloqueio (F04)", () => {
+  let app: INestApplication;
+  let usage: {
+    hit: jest.Mock;
+    purgeOlderThanDays: jest.Mock;
+    getBlockStatus: jest.Mock;
+    recordStrike: jest.Mock;
+  };
+  let processMessage: jest.Mock;
+  const savedEnv = { ...process.env };
+
+  const body = (status: string) => ({
+    type: "text",
+    content: status === "abuse" ? ABUSE_FAREWELL_MESSAGE : "Hello",
+    conversation: {
+      phoneNumber: "5511999999999",
+      status,
+      funnelStep: "collect_name",
+      variables: {},
+    },
+  });
+
+  beforeEach(async () => {
+    process.env.DATABASE_URL =
+      process.env.DATABASE_URL ||
+      "postgresql://user:password@localhost:5432/test";
+    process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || "sk-fake";
+    process.env.PINECONE_API_KEY = process.env.PINECONE_API_KEY || "pcsk_fake";
+    process.env.PINECONE_INDEX_NAME =
+      process.env.PINECONE_INDEX_NAME || "test-index";
+    process.env.PINECONE_ENVIRONMENT =
+      process.env.PINECONE_ENVIRONMENT || "gcp-starter";
+    process.env.DEMO_MODE = "1";
+    process.env.CONTACT_EMAIL = "contato@example.com";
+
+    usage = {
+      hit: jest.fn().mockResolvedValue(1),
+      purgeOlderThanDays: jest.fn().mockResolvedValue(undefined),
+      getBlockStatus: jest.fn().mockResolvedValue({ blocked: false }),
+      recordStrike: jest.fn().mockResolvedValue({ strikes: 3, blocked: true }),
+    };
+    processMessage = jest
+      .fn()
+      .mockImplementation(async (_phone, _content, options) => {
+        await options?.onAbuseClosed?.({
+          conversationId: "conv-sintetica-e2e",
+          finishedAt: new Date("2026-12-09T14:00:00.000Z"),
+          funnelStep: "collect_name",
+          rule: "repetition",
+          streak: 3,
+        });
+        return body("abuse");
+      });
+
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      .overrideProvider(PrismaService)
+      .useValue({ $queryRaw: jest.fn() })
+      .overrideProvider(HealthService)
+      .useValue({ checkHealth: jest.fn() })
+      .overrideProvider(UsageLimitService)
+      .useValue(usage)
+      .overrideProvider(ConversationsService)
+      .useValue({ processMessage })
+      .compile();
+
+    app = moduleFixture.createNestApplication();
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    await app.init();
+  });
+
+  afterEach(async () => {
+    await app.close();
+    process.env = { ...savedEnv };
+  });
+
+  it("IP bloqueado recebe 403 com { statusCode, message }, sem contador e sem serviço", async () => {
+    usage.getBlockStatus.mockResolvedValue({
+      blocked: true,
+      blockedAt: new Date(),
+      days: 7,
+    });
+
+    const res = await request(app.getHttpServer())
+      .post("/conversations/5511999999999/messages")
+      .set("X-Real-IP", "203.0.113.22")
+      .send({ content: "Oi" })
+      .expect(403);
+
+    expect(res.body).toEqual({
+      statusCode: 403,
+      message: buildBlockMessage(),
+    });
+    expect(res.body.message).toBe(
+      "Seu IP foi bloqueado por insistência em conversas que não avançam. 🙏\n\nSe acha que foi um engano, fale comigo em contato@example.com.\n\nObrigada pela compreensão!",
+    );
+    expect(usage.hit).not.toHaveBeenCalled();
+    expect(processMessage).not.toHaveBeenCalled();
+  });
+
+  it("o 3º strike devolve a despedida com ipBlocked e blockMessage", async () => {
+    const res = await request(app.getHttpServer())
+      .post("/conversations/5511999999999/messages")
+      .set("X-Real-IP", "203.0.113.21")
+      .send({ content: "oi" })
+      .expect(200);
+
+    expect(usage.recordStrike).toHaveBeenCalledWith(
+      "9ec158a17a98fe09",
+      "conv-sintetica-e2e",
+      new Date("2026-12-09T14:00:00.000Z"),
+    );
+    expect(res.body).toEqual({
+      ...body("abuse"),
+      ipBlocked: true,
+      blockMessage: buildBlockMessage(),
+    });
+  });
+
+  it("encerramento sem bloqueio não leva ipBlocked nem blockMessage", async () => {
+    usage.recordStrike.mockResolvedValue({ strikes: 1, blocked: false });
+
+    const res = await request(app.getHttpServer())
+      .post("/conversations/5511999999999/messages")
+      .set("X-Real-IP", "203.0.113.11")
+      .send({ content: "oi" })
+      .expect(200);
+
+    expect(res.body).toEqual(body("abuse"));
+    expect(res.body).not.toHaveProperty("ipBlocked");
+    expect(res.body).not.toHaveProperty("blockMessage");
   });
 });

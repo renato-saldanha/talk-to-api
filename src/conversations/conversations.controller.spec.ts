@@ -11,10 +11,16 @@ import { Status, FunnelStep } from "@prisma/client";
 import { MessageProtectionGuard } from "./message-protection.guard";
 import { HTTP_CODE_METADATA } from "@nestjs/common/constants";
 import { ABUSE_FAREWELL_MESSAGE } from "./abuse-closure";
+import { AbuseStrikeService } from "./abuse-strike.service";
+import { buildBlockMessage } from "../services/abuse-block";
 
 describe("ConversationsController", () => {
   let controller: ConversationsController;
   let service: ConversationsService;
+  let abuseStrikes: { forRequest: jest.Mock };
+  let blocked: boolean;
+  const request = { headers: { "x-real-ip": "203.0.113.11" } };
+  const strikeOptions = { onAbuseClosed: jest.fn() };
   // O controller registra toda falha do turno com console.error: silenciado em todos os testes, para a saída do
   // npm test não misturar essas linhas com as do próprio jest.
   let errorSpy: jest.SpyInstance;
@@ -28,6 +34,12 @@ describe("ConversationsController", () => {
   });
 
   beforeEach(async () => {
+    blocked = false;
+    abuseStrikes = {
+      forRequest: jest
+        .fn()
+        .mockReturnValue({ options: strikeOptions, blocked: () => blocked }),
+    };
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ConversationsController],
       providers: [
@@ -38,6 +50,7 @@ describe("ConversationsController", () => {
             getStatus: jest.fn(),
           },
         },
+        { provide: AbuseStrikeService, useValue: abuseStrikes },
       ],
     })
       .overrideGuard(MessageProtectionGuard)
@@ -70,14 +83,19 @@ describe("ConversationsController", () => {
 
     jest.spyOn(service, "processMessage").mockResolvedValue(mockResponse);
 
-    const result = await controller.createMessage("5511999999999", {
-      content: "Hello",
-    });
+    const result = await controller.createMessage(
+      "5511999999999",
+      {
+        content: "Hello",
+      },
+      request,
+    );
 
     expect(result).toEqual(mockResponse);
     expect(service.processMessage).toHaveBeenCalledWith(
       "5511999999999",
       "Hello",
+      strikeOptions,
     );
   });
 
@@ -103,11 +121,94 @@ describe("ConversationsController", () => {
     };
     jest.spyOn(service, "processMessage").mockResolvedValue(closure);
 
-    const result = await controller.createMessage("5511999999999", {
-      content: "35",
-    });
+    const result = await controller.createMessage(
+      "5511999999999",
+      {
+        content: "35",
+      },
+      request,
+    );
 
     expect(result).toBe(closure);
+  });
+
+  describe("strike por IP (F04)", () => {
+    const closure = {
+      type: "text",
+      content: ABUSE_FAREWELL_MESSAGE,
+      conversation: {
+        phoneNumber: "5511999999999",
+        status: Status.abuse,
+        funnelStep: FunnelStep.collect_name,
+        variables: {
+          name: undefined,
+          age: undefined,
+          purchaseReason: undefined,
+        },
+      },
+    };
+
+    it("cria o ouvinte da requisição e o repassa ao serviço", async () => {
+      jest.spyOn(service, "processMessage").mockResolvedValue(closure);
+
+      await controller.createMessage(
+        "5511999999999",
+        { content: "oi" },
+        request,
+      );
+
+      expect(abuseStrikes.forRequest).toHaveBeenCalledWith(request);
+      expect(service.processMessage).toHaveBeenCalledWith(
+        "5511999999999",
+        "oi",
+        strikeOptions,
+      );
+    });
+
+    it("acrescenta ipBlocked e blockMessage quando o encerramento bloqueou o IP", async () => {
+      jest.spyOn(service, "processMessage").mockImplementation(async () => {
+        // O ouvinte roda durante o turno: o bloqueio só é conhecido depois dele.
+        blocked = true;
+        return closure;
+      });
+
+      const result = await controller.createMessage(
+        "5511999999999",
+        { content: "oi" },
+        request,
+      );
+
+      expect(result).toEqual({
+        ...closure,
+        ipBlocked: true,
+        blockMessage: buildBlockMessage(),
+      });
+    });
+
+    it("devolve a resposta do serviço, sem os campos do bloqueio, quando não bloqueou", async () => {
+      jest.spyOn(service, "processMessage").mockResolvedValue(closure);
+
+      const result = await controller.createMessage(
+        "5511999999999",
+        { content: "oi" },
+        request,
+      );
+
+      expect(result).toBe(closure);
+      expect(result).not.toHaveProperty("ipBlocked");
+      expect(result).not.toHaveProperty("blockMessage");
+    });
+
+    it("não acrescenta os campos quando o turno falha, mesmo com o ouvinte marcado", async () => {
+      jest.spyOn(service, "processMessage").mockImplementation(async () => {
+        blocked = true;
+        throw new ConflictException("encerrada");
+      });
+
+      await expect(
+        controller.createMessage("5511999999999", { content: "oi" }, request),
+      ).rejects.toMatchObject({ status: HttpStatus.CONFLICT });
+    });
   });
 
   it("should throw error when processing message fails", async () => {
@@ -116,7 +217,7 @@ describe("ConversationsController", () => {
       .mockRejectedValue(new Error("Test error"));
 
     await expect(
-      controller.createMessage("5511999999999", { content: "Hello" }),
+      controller.createMessage("5511999999999", { content: "Hello" }, request),
     ).rejects.toThrow(HttpException);
   });
 
@@ -154,7 +255,7 @@ describe("ConversationsController", () => {
       .mockRejectedValue(Object.assign(new Error("quota"), { status: 429 }));
 
     await expect(
-      controller.createMessage("5511999999999", { content: "Oi" }),
+      controller.createMessage("5511999999999", { content: "Oi" }, request),
     ).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
   });
 
@@ -167,7 +268,7 @@ describe("ConversationsController", () => {
       jest.spyOn(service, "processMessage").mockRejectedValue(error);
 
       await expect(
-        controller.createMessage("5511999999999", { content: "Oi" }),
+        controller.createMessage("5511999999999", { content: "Oi" }, request),
       ).rejects.toMatchObject({ status: expected });
     },
   );
@@ -178,7 +279,7 @@ describe("ConversationsController", () => {
       .mockRejectedValue(Object.assign(new Error("bad key"), { status: 401 }));
 
     await expect(
-      controller.createMessage("5511999999999", { content: "Oi" }),
+      controller.createMessage("5511999999999", { content: "Oi" }, request),
     ).rejects.toMatchObject({ status: HttpStatus.SERVICE_UNAVAILABLE });
   });
 
@@ -199,7 +300,7 @@ describe("ConversationsController", () => {
       );
 
     const send = () =>
-      controller.createMessage("5511999999999", { content: "Oi" });
+      controller.createMessage("5511999999999", { content: "Oi" }, request);
 
     it("responde 503 com o aviso de falta de crédito quando o provedor está sem crédito", async () => {
       jest.spyOn(service, "processMessage").mockRejectedValue(quotaError());
