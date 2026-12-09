@@ -58,4 +58,46 @@ describe("LangGraphAgentService", () => {
     expect(result.phoneNumber).toBe("5511999999999");
     expect(result.messages).toHaveLength(1);
   });
+
+  describe("encerramento por turnos sem avanço (F07)", () => {
+    const idle = {
+      name: null,
+      age: null,
+      purchaseReason: null,
+      qualified: null,
+      funnelStep: FunnelStep.collect_name,
+    };
+
+    it("devolve closureRule nulo e pineconeFailed falso sem limite", async () => {
+      const result = await service.processMessage(
+        "5511999999999",
+        [{ role: "user", content: "oi" }],
+        idle,
+      );
+
+      expect(result.closureRule).toBeNull();
+      expect(result.pineconeFailed).toBe(false);
+    });
+
+    it("encerra com no_progress quando o contador + 1 alcança o limite", async () => {
+      const result = await service.processMessage(
+        "5511999999999",
+        [{ role: "user", content: "oi" }],
+        { ...idle, noProgressTurns: 5, noProgressLimit: 6 },
+      );
+
+      expect(result.closureRule).toBe("no_progress");
+      expect(result.response).toBeFalsy();
+    });
+
+    it("não encerra abaixo do limite", async () => {
+      const result = await service.processMessage(
+        "5511999999999",
+        [{ role: "user", content: "oi" }],
+        { ...idle, noProgressTurns: 4, noProgressLimit: 6 },
+      );
+
+      expect(result.closureRule).toBeNull();
+    });
+  });
 });
