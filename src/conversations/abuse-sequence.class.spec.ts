@@ -245,6 +245,7 @@ class InMemoryConversationStore {
         status: Status.active,
         funnelStep: FunnelStep.collect_name,
         badStreak: 0,
+        noProgressTurns: 0,
         name: null,
         age: null,
         birthDate: null,

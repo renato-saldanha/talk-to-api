@@ -24,6 +24,7 @@ describe("ConversationService", () => {
     purchaseReason: null,
     qualified: null,
     badStreak: 0,
+    noProgressTurns: 0,
   };
 
   beforeEach(async () => {
@@ -250,6 +251,29 @@ describe("ConversationService", () => {
       });
     });
 
+    it("records the no-progress counter in the same transaction when given", async () => {
+      const tx = mockTransaction(1);
+
+      await service.closeForAbuse(
+        "1",
+        1,
+        finishedAt,
+        ABUSE_FAREWELL_MESSAGE,
+        6,
+      );
+
+      expect(tx.conversation.updateMany).toHaveBeenCalledWith({
+        where: { id: "1", status: Status.active },
+        data: {
+          status: Status.abuse,
+          badStreak: 1,
+          noProgressTurns: 6,
+          finishedAt,
+          lastActivity: finishedAt,
+        },
+      });
+    });
+
     it("does not write the farewell when the conversation is no longer active", async () => {
       const tx = mockTransaction(0);
 
@@ -289,6 +313,22 @@ describe("ConversationService", () => {
       data: { badStreak: { increment: 1 }, lastActivity: expect.any(Date) },
     });
   });
+
+  it.each([[0], [{ increment: 1 }]])(
+    "passes the no-progress counter %p to the update",
+    async (noProgressTurns) => {
+      jest
+        .spyOn(prismaService.conversation, "update")
+        .mockResolvedValue(mockConversation);
+
+      await service.updateConversation("5511999999999", { noProgressTurns });
+
+      expect(prismaService.conversation.update).toHaveBeenCalledWith({
+        where: { phoneNumber: "5511999999999" },
+        data: { noProgressTurns, lastActivity: expect.any(Date) },
+      });
+    },
+  );
 
   it("should not expire an abuse conversation", async () => {
     const old = new Date(Date.now() - 20 * 60 * 1000);

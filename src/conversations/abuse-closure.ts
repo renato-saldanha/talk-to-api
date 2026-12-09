@@ -5,14 +5,18 @@ import { classifyMessage } from "./message-classifier";
 // (PRD §6 F02; regra em .claude/rules/limites-criticos.md).
 export const DEFAULT_ABUSE_BAD_STREAK = 3;
 
+// Limite padrão de turnos seguidos sem avanço de etapa que encerram a conversa
+// (PRD §6 F07; regra em .claude/rules/limites-criticos.md).
+export const DEFAULT_ABUSE_NO_PROGRESS_TURNS = 6;
+
 // Despedida fixa do encerramento (Regra 6): gravada como mensagem do assistente
 // e devolvida na resposta, sem passar pelo LLM.
 export const ABUSE_FAREWELL_MESSAGE =
   "Parece que não estamos conseguindo avançar por aqui, então vou encerrar este atendimento. 😊\n\nQuando quiser conversar de verdade sobre o seu imóvel, é só começar uma nova conversa. Até logo!";
 
 // `gibberish` só é produzida pela F03; o tipo já a inclui para que a F03 reuse
-// o mesmo encerramento sem reescrever o fluxo.
-export type AbuseRule = "repetition" | "no_text" | "gibberish";
+// o mesmo encerramento sem reescrever o fluxo. `no_progress` vem da F07.
+export type AbuseRule = "repetition" | "no_text" | "gibberish" | "no_progress";
 
 export interface AbuseClosedEvent {
   conversationId: string;
@@ -20,6 +24,8 @@ export interface AbuseClosedEvent {
   funnelStep: FunnelStep;
   rule: AbuseRule;
   streak: number;
+  // Só no encerramento `no_progress`: o contador de turnos sem avanço gravado.
+  turns?: number;
 }
 
 /**
@@ -36,6 +42,22 @@ export function getAbuseBadStreakLimit(): number {
   return Number.isSafeInteger(value) && value >= 1
     ? value
     : DEFAULT_ABUSE_BAD_STREAK;
+}
+
+/**
+ * Lê `ABUSE_NO_PROGRESS_TURNS` a cada chamada, com a mesma regra de
+ * `getAbuseBadStreakLimit`: só inteiro decimal maior ou igual a 1 vale; qualquer
+ * outro valor (ou a variável ausente) cai no padrão.
+ */
+export function getAbuseNoProgressTurnsLimit(): number {
+  const raw = process.env.ABUSE_NO_PROGRESS_TURNS?.trim();
+  if (raw === undefined || !/^\d+$/.test(raw)) {
+    return DEFAULT_ABUSE_NO_PROGRESS_TURNS;
+  }
+  const value = Number(raw);
+  return Number.isSafeInteger(value) && value >= 1
+    ? value
+    : DEFAULT_ABUSE_NO_PROGRESS_TURNS;
 }
 
 /**
@@ -73,8 +95,12 @@ export function previousLeadContent(
 
 /**
  * Linha do `console.warn` do encerramento. Só id, etapa, regra e tamanho da
- * sequência: o conteúdo das mensagens nunca vai para o log (Regra 9).
+ * sequência (`turns` no lugar de `streak` em `no_progress`): o conteúdo das
+ * mensagens nunca vai para o log (Regra 9).
  */
 export function abuseClosureLogLine(event: AbuseClosedEvent): string {
+  if (event.rule === "no_progress") {
+    return `Conversa encerrada por abuso conversationId=${event.conversationId} funnelStep=${event.funnelStep} rule=${event.rule} turns=${event.turns}`;
+  }
   return `Conversa encerrada por abuso conversationId=${event.conversationId} funnelStep=${event.funnelStep} rule=${event.rule} streak=${event.streak}`;
 }
