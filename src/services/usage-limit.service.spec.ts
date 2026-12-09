@@ -50,6 +50,14 @@ describe("UsageLimitService", () => {
       expect(sqlOf(call)).toContain(`LIKE 'abuse-%'`);
     });
 
+    it("propaga a falha do banco", async () => {
+      prisma.$executeRaw.mockRejectedValue(new Error("falha do banco"));
+
+      await expect(service.purgeOlderThanDays(2)).rejects.toThrow(
+        "falha do banco",
+      );
+    });
+
     it("usa ABUSE_BLOCK_DAYS no prazo dos strikes e bloqueios", async () => {
       process.env.ABUSE_BLOCK_DAYS = "1";
       await service.purgeOlderThanDays(2);
