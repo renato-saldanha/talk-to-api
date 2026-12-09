@@ -5,6 +5,9 @@
 ### Added
 - Encerramento da conversa por abuso: a 3ª mensagem ruim seguida na mesma etapa (repetição ou mensagem sem letras nem números) encerra a conversa com o status `abuse`, uma despedida fixa e 0 chamadas ao LLM no turno. O limite é configurável em `ABUSE_BAD_STREAK` (padrão 3).
 - Coluna `badStreak` em `conversations` e valor `abuse` no enum `Status` (migration aditiva `20261204000000_abuse_bad_streak`; aplicar na Neon antes do merge).
+- Encerramento por turnos sem avanço (regra `no_progress`): o 6º turno seguido sem avanço de etapa, qualquer que seja o conteúdo das mensagens, encerra a conversa com o status `abuse` e a despedida fixa. O turno que encerra faz 1 chamada de chat (a análise), sem a geração da resposta, e não grava os dados extraídos nele. Turno que vai ao Pinecone nunca é encerrado por essa regra, e a falha do Pinecone não muda o contador. O limite é configurável em `ABUSE_NO_PROGRESS_TURNS` (padrão 6; entrada em `.env.example`).
+- Coluna `noProgressTurns` em `conversations` (migration aditiva `20261208000000_abuse_no_progress_turns`; aplicar na Neon antes do merge) e nó `abuseClose` no grafo. O log do encerramento `no_progress` traz `turns=<n>` no lugar de `streak=<n>`, e o evento `onAbuseClosed` traz `turns`.
+- Teste de classe do encerramento por turnos sem avanço (`no-progress.class.spec.ts`), com lote gerado por semente fixa e controles negativos, e testes de integração do contador com PostgreSQL real.
 - Log `console.warn` por encerramento, com o id da conversa, a etapa, a regra e o tamanho da sequência, sem o conteúdo das mensagens. Se o destino do log falhar, o encerramento é mantido e a resposta continua sendo a despedida.
 - Teste de classe do encerramento por abuso, com lote gerado por semente fixa e controles negativos.
 - Testes de integração com PostgreSQL real (`TEST_DATABASE_URL`), rodados na CI com um `postgres:16` descartável.
