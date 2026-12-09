@@ -1,8 +1,10 @@
 import {
   ABUSE_FAREWELL_MESSAGE,
   DEFAULT_ABUSE_BAD_STREAK,
+  DEFAULT_ABUSE_NO_PROGRESS_TURNS,
   abuseClosureLogLine,
   getAbuseBadStreakLimit,
+  getAbuseNoProgressTurnsLimit,
   previousLeadContent,
   AbuseClosedEvent,
 } from "./abuse-closure";
@@ -55,6 +57,55 @@ describe("abuse-closure", () => {
       expect(getAbuseBadStreakLimit()).toBe(5);
       process.env.ABUSE_BAD_STREAK = "2";
       expect(getAbuseBadStreakLimit()).toBe(2);
+    });
+  });
+
+  describe("getAbuseNoProgressTurnsLimit", () => {
+    const originalTurns = process.env.ABUSE_NO_PROGRESS_TURNS;
+
+    afterEach(() => {
+      if (originalTurns === undefined) {
+        delete process.env.ABUSE_NO_PROGRESS_TURNS;
+      } else {
+        process.env.ABUSE_NO_PROGRESS_TURNS = originalTurns;
+      }
+    });
+
+    it("uses 6 when ABUSE_NO_PROGRESS_TURNS is unset", () => {
+      delete process.env.ABUSE_NO_PROGRESS_TURNS;
+      expect(DEFAULT_ABUSE_NO_PROGRESS_TURNS).toBe(6);
+      expect(getAbuseNoProgressTurnsLimit()).toBe(6);
+    });
+
+    it.each([
+      ["8", 8],
+      [" 8 ", 8],
+      ["1", 1],
+    ])("reads a valid ABUSE_NO_PROGRESS_TURNS (%p)", (value, expected) => {
+      process.env.ABUSE_NO_PROGRESS_TURNS = value;
+      expect(getAbuseNoProgressTurnsLimit()).toBe(expected);
+    });
+
+    it.each([
+      "abc",
+      "0",
+      "-2",
+      "2.5",
+      "",
+      "1e2",
+      "0x5",
+      "99999999999999999999",
+    ])("falls back to 6 for invalid value %p", (value) => {
+      process.env.ABUSE_NO_PROGRESS_TURNS = value;
+      expect(getAbuseNoProgressTurnsLimit()).toBe(6);
+    });
+
+    it("reads the variable on every call and ignores ABUSE_BAD_STREAK", () => {
+      process.env.ABUSE_NO_PROGRESS_TURNS = "5";
+      process.env.ABUSE_BAD_STREAK = "2";
+      expect(getAbuseNoProgressTurnsLimit()).toBe(5);
+      process.env.ABUSE_NO_PROGRESS_TURNS = "9";
+      expect(getAbuseNoProgressTurnsLimit()).toBe(9);
     });
   });
 
@@ -123,6 +174,20 @@ describe("abuse-closure", () => {
       };
       expect(abuseClosureLogLine(event)).toBe(
         "Conversa encerrada por abuso conversationId=abc-123 funnelStep=collect_purchase_reason rule=repetition streak=3",
+      );
+    });
+
+    it("writes turns without streak for the no_progress rule", () => {
+      const event: AbuseClosedEvent = {
+        conversationId: "abc-123",
+        finishedAt: new Date("2026-12-09T12:00:00.000Z"),
+        funnelStep: FunnelStep.collect_name,
+        rule: "no_progress",
+        streak: 0,
+        turns: 6,
+      };
+      expect(abuseClosureLogLine(event)).toBe(
+        "Conversa encerrada por abuso conversationId=abc-123 funnelStep=collect_name rule=no_progress turns=6",
       );
     });
   });

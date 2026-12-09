@@ -108,6 +108,7 @@ describe("queryPineconeNode", () => {
 
     expect(result.qualified).toBeNull();
     expect(result.response).toBe(RAG_UNAVAILABLE_MESSAGE);
+    expect(result.pineconeFailed).toBe(true);
     // Só campos seguros: a mensagem do erro ("Test error") não vai para o log.
     expect(consoleErrorSpy.mock.calls).toEqual([
       ["Falha na consulta ao Pinecone name=Error status=- code=- type=-"],
@@ -132,5 +133,22 @@ describe("queryPineconeNode", () => {
     await expect(queryPineconeNode(state, ragService)).rejects.toMatchObject({
       status: 429,
     });
+  });
+
+  it("does not flag pineconeFailed on a successful query", async () => {
+    const state: ConversationState = {
+      phoneNumber: "5511999999999",
+      messages: [],
+      name: "John",
+      age: 35,
+      purchaseReason: "Quero sair do aluguel",
+      qualified: null,
+      funnelStep: FunnelStep.collect_purchase_reason,
+    };
+    jest.spyOn(ragService, "isQualified").mockResolvedValue(true);
+
+    const result = await queryPineconeNode(state, ragService);
+
+    expect(result).toEqual({ qualified: true });
   });
 });

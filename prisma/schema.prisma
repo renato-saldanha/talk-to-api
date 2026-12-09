@@ -8,22 +8,24 @@ datasource db {
 }
 
 model Conversation {
-  id             String     @id @default(uuid())
-  phoneNumber    String     @unique
-  status         Status     @default(active)
-  funnelStep     FunnelStep @default(collect_name)
-  lastActivity   DateTime   @default(now())
-  createdAt      DateTime   @default(now())
-  finishedAt     DateTime?
-  name           String?
-  age            Int?
+  id              String     @id @default(uuid())
+  phoneNumber     String     @unique
+  status          Status     @default(active)
+  funnelStep      FunnelStep @default(collect_name)
+  lastActivity    DateTime   @default(now())
+  createdAt       DateTime   @default(now())
+  finishedAt      DateTime?
+  name            String?
+  age             Int?
   /// Legado: o funil pergunta a idade (age). Mantida com as datas já coletadas.
-  birthDate      DateTime?
-  purchaseReason String?
-  qualified      Boolean?
+  birthDate       DateTime?
+  purchaseReason  String?
+  qualified       Boolean?
   /// Mensagens ruins seguidas do lead na etapa atual (PRD §6 F02).
-  badStreak      Int        @default(0)
-  messages       Message[]
+  badStreak       Int        @default(0)
+  /// Turnos seguidos sem avanço de etapa (PRD §6 F07).
+  noProgressTurns Int        @default(0)
+  messages        Message[]
 
   @@map("conversations")
 }
