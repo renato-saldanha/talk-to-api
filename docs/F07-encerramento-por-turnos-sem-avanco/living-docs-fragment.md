@@ -14,6 +14,8 @@ Pendente do dono (estágio `(owner)` do plano): aplicar a migration `20261208000
 
 Decisão em aberto, responsável o dono: D-18 da spec (o critério de strike por IP no encerramento `no_progress` é da F04; aqui o evento da F02, emitido uma vez com `turns`, é o que a F04 consome).
 
+Ciclos de correção: 0 (nenhum); avaliação final: fail — 22 PASS · 2 FAIL · 0 BLOCKED · 0 MANUAL · 0 SKIPPED (eval-report-2026-12-09T15-16-30Z.md); os 2 FAIL são `living-doc` (DOC-DOCUMENTACAO-01 e DOC-DOCUMENTACAO-02) e passam depois da consolidação do fragmento.
+
 ## README
 
 Itens do contrato que só passam depois desta consolidação: DOC-DOCUMENTACAO-01 (`README.md`) e DOC-DOCUMENTACAO-02 (`CHANGELOG.md`). Os dois arquivos são documentos vivos e esta execução não os edita; o patch abaixo é o que os satisfaz, gerado sobre o `README.md` e o `CHANGELOG.md` do commit base desta execução (`git apply` confere). Os números de testes (401 unitários e de integração, 11 deles com PostgreSQL real, e 7 e2e) e de cobertura (96,2% das linhas, 95,3% dos statements, 94,9% dos branches) vêm da verificação final e da cobertura sem `TEST_DATABASE_URL` desta execução; o total anterior do README (339) já estava defasado.
@@ -162,5 +164,5 @@ nada
 ## Progresso
 
 ```json
-{"status": "implemented", "failure_reason": null}
+{"status": "implemented", "failure_reason": "living-doc items wait for the wave's consolidation: DOC-DOCUMENTACAO-01, DOC-DOCUMENTACAO-02", "cycles": 0, "report_path": "docs/F07-encerramento-por-turnos-sem-avanco/eval-report-2026-12-09T15-16-30Z.md", "completed_at": null}
 ```
