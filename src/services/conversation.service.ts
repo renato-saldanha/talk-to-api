@@ -51,6 +51,8 @@ export class ConversationService {
       // Número grava o valor; `{ increment }` vira `SET badStreak = badStreak + n`
       // no banco, atômico entre turnos simultâneos (Regra 3).
       badStreak?: number | { increment: number };
+      // Mesma forma da sequência: zera com avanço, soma 1 sem avanço (Regra 3).
+      noProgressTurns?: number | { increment: number };
     },
   ) {
     return this.prisma.conversation.update({
@@ -68,13 +70,16 @@ export class ConversationService {
    * despedida no histórico. A condição `status = active` evita duas despedidas
    * quando duas mensagens simultâneas completam a sequência; nesse caso devolve
    * `false` sem gravar nada. A despedida chega por parâmetro porque `services`
-   * não depende de `conversations` (arquitetura.md).
+   * não depende de `conversations` (arquitetura.md). `noProgressTurns` só é
+   * gravado quando informado: o encerramento decidido pelo código (F02) não o
+   * passa e o contador não muda; o `no_progress` (F07) grava o limite.
    */
   async closeForAbuse(
     conversationId: string,
     streak: number,
     finishedAt: Date,
     farewell: string,
+    noProgressTurns?: number,
   ): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.conversation.updateMany({
@@ -82,6 +87,7 @@ export class ConversationService {
         data: {
           status: Status.abuse,
           badStreak: streak,
+          ...(noProgressTurns === undefined ? {} : { noProgressTurns }),
           finishedAt,
           lastActivity: finishedAt,
         },

@@ -47,12 +47,12 @@
       "priority": 1,
       "wave": 3,
       "dependencies": ["F02"],
-      "status": "pending",
+      "status": "fail",
       "cycles": 0,
-      "failure_reason": null,
+      "failure_reason": "wave 3 team crashed without a final verdict (journal-missing-final-verdict: claude -p stopped the evaluator subagent 10 min after the last turn); not integrated; code kept on feat/F04-strikes-por-ip-e-bloqueio-de-7-dias",
       "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-04T18:25:34Z",
+      "started_at": "2026-12-09T14:31:09Z",
+      "updated_at": "2026-12-09T22:20:21Z",
       "completed_at": null
     },
     "F05": {
@@ -86,12 +86,12 @@
       "priority": 1,
       "wave": 3,
       "dependencies": ["F02"],
-      "status": "pending",
+      "status": "implemented",
       "cycles": 0,
-      "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-07T18:41:16Z",
+      "failure_reason": "living-doc items wait for the wave's consolidation: DOC-DOCUMENTACAO-01, DOC-DOCUMENTACAO-02",
+      "report_path": "docs/F07-encerramento-por-turnos-sem-avanco/eval-report-2026-12-09T15-16-30Z.md",
+      "started_at": "2026-12-09T14:31:10Z",
+      "updated_at": "2026-12-09T22:20:21Z",
       "completed_at": null
     }
   }

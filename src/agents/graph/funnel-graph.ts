@@ -3,6 +3,10 @@ import { ConversationState } from "../state/conversation-state";
 import { analyzeMessageNode } from "./nodes/analyze-message.node";
 import { detectStepNode } from "./nodes/detect-step.node";
 import { validateResponseNode } from "./nodes/validate-response.node";
+import {
+  abuseCloseNode,
+  shouldCloseForNoProgress,
+} from "./nodes/abuse-close.node";
 import { queryPineconeNode } from "./nodes/query-pinecone.node";
 import { generateResponseNode } from "./nodes/generate-response.node";
 import { RagService } from "../../services/rag.service";
@@ -42,6 +46,26 @@ export function createFunnelGraph(ragService: RagService) {
         reducer: (x: string | undefined, y: string | undefined) => y ?? x,
         default: () => undefined,
       },
+      turnStartStep: {
+        reducer: (x: any, y: any) => y ?? x,
+        default: () => undefined,
+      },
+      noProgressTurns: {
+        reducer: (x: number | undefined, y: number | undefined) => y ?? x,
+        default: () => undefined,
+      },
+      noProgressLimit: {
+        reducer: (x: number | undefined, y: number | undefined) => y ?? x,
+        default: () => undefined,
+      },
+      closureRule: {
+        reducer: (x: string | null, y: string | null) => y ?? x,
+        default: () => null,
+      },
+      pineconeFailed: {
+        reducer: (x: boolean, y: boolean) => y ?? x,
+        default: () => false,
+      },
     },
   } as any);
 
@@ -65,6 +89,11 @@ export function createFunnelGraph(ragService: RagService) {
     return { ...state, ...result };
   });
 
+  workflow.addNode("abuseClose", (state: ConversationState) => {
+    const result = abuseCloseNode();
+    return { ...state, ...result };
+  });
+
   workflow.addNode("generate", async (state: ConversationState) => {
     const result = await generateResponseNode(state);
     return { ...state, ...result };
@@ -83,6 +112,11 @@ export function createFunnelGraph(ragService: RagService) {
       ) {
         return "queryPinecone";
       }
+      // O Pinecone vem antes do contador: turno que vai a ele nunca é
+      // encerrado por turnos sem avanço (Regra 3).
+      if (shouldCloseForNoProgress(state)) {
+        return "abuseClose";
+      }
       return "generate";
     },
   );
@@ -96,6 +130,7 @@ export function createFunnelGraph(ragService: RagService) {
         ? END
         : "detect",
   );
+  (workflow as any).addEdge("abuseClose", END);
   (workflow as any).addEdge("generate", END);
 
   return (workflow as any).compile();

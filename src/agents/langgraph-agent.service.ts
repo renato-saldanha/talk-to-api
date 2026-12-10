@@ -21,6 +21,9 @@ export class LangGraphAgentService {
       purchaseReason?: string | null;
       qualified?: boolean | null;
       funnelStep: FunnelStep;
+      // Ausentes, o grafo nunca encerra por turnos sem avanço (F07).
+      noProgressTurns?: number;
+      noProgressLimit?: number;
     },
   ): Promise<ConversationState> {
     const initialState: ConversationState = {
@@ -31,6 +34,9 @@ export class LangGraphAgentService {
       purchaseReason: currentState.purchaseReason || null,
       qualified: currentState.qualified || null,
       funnelStep: currentState.funnelStep,
+      turnStartStep: currentState.funnelStep,
+      noProgressTurns: currentState.noProgressTurns,
+      noProgressLimit: currentState.noProgressLimit,
     };
 
     const result = await this.graph.invoke(initialState);
@@ -45,6 +51,8 @@ export class LangGraphAgentService {
       qualified: result.qualified ?? currentState.qualified ?? null,
       funnelStep: result.funnelStep || currentState.funnelStep,
       response: result.response,
+      closureRule: result.closureRule ?? null,
+      pineconeFailed: result.pineconeFailed ?? false,
     };
   }
 }

@@ -10,7 +10,7 @@ Fonte da verdade da iniciativa atual: `docs/prd/protecao-contra-abuso.md` (prote
 
 ## Arquitetura
 
-API NestJS com um grafo LangGraph. Caminho de uma mensagem: `POST /conversations/:phoneNumber/messages` → `MessageProtectionGuard` (chaves e, com `DEMO_MODE=1`, limites de uso) → `ValidationPipe` → `ConversationsController` → `ConversationsService` → grafo (analyze → detect → validate → queryPinecone ou generate) → PostgreSQL. O LLM extrai dados e escreve a resposta; o código decide a etapa do funil e a qualificação (similaridade com os motivos fortes no Pinecone). Detalhe e diagramas: README, seção "Arquitetura".
+API NestJS com um grafo LangGraph. Caminho de uma mensagem: `POST /conversations/:phoneNumber/messages` → `MessageProtectionGuard` (chaves e, com `DEMO_MODE=1`, limites de uso) → `ValidationPipe` → `ConversationsController` → `ConversationsService` → grafo (analyze → detect → validate → queryPinecone, abuseClose ou generate) → PostgreSQL. O LLM extrai dados e escreve a resposta; o código decide a etapa do funil e a qualificação (similaridade com os motivos fortes no Pinecone). Detalhe e diagramas: README, seção "Arquitetura".
 
 ## Stack
 
