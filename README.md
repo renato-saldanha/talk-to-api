@@ -424,7 +424,7 @@ src/
 ├── agents/
 │   ├── graph/
 │   │   ├── funnel-graph.ts     # Montagem do grafo e das arestas condicionais
-│   │   └── nodes/              # analyze, detect, validate, query-pinecone, generate
+│   │   └── nodes/              # analyze, detect, validate, query-pinecone, abuse-close, generate
 │   ├── state/                  # Formato do estado da conversa
 │   └── langgraph-agent.service.ts
 ├── conversations/              # Controller, guard de proteção da rota, orquestração e DTOs
