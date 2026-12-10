@@ -86,13 +86,13 @@
       "priority": 1,
       "wave": 3,
       "dependencies": ["F02"],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
-      "failure_reason": "living-doc items wait for the wave's consolidation: DOC-DOCUMENTACAO-01, DOC-DOCUMENTACAO-02",
-      "report_path": "docs/F07-encerramento-por-turnos-sem-avanco/eval-report-2026-12-09T15-16-30Z.md",
+      "failure_reason": null,
+      "report_path": "docs/F07-encerramento-por-turnos-sem-avanco/eval-report-2026-12-10T22-13-28Z.md",
       "started_at": "2026-12-09T14:31:10Z",
-      "updated_at": "2026-12-09T22:20:21Z",
-      "completed_at": null
+      "updated_at": "2026-12-10T22:14:17Z",
+      "completed_at": "2026-12-10T22:14:17Z"
     }
   }
 }
