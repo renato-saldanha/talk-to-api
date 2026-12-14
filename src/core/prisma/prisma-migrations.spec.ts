@@ -115,6 +115,33 @@ describe("Migration F02 (abuse)", () => {
   });
 });
 
+describe("Migration F07 (turnos sem avanço)", () => {
+  it("adds the no-progress turns counter without touching existing rows", () => {
+    const sql = fs.readFileSync(
+      path.join(
+        process.cwd(),
+        "prisma",
+        "migrations",
+        "20261208000000_abuse_no_progress_turns",
+        "migration.sql",
+      ),
+      "utf-8",
+    );
+    expect(sql).toContain(
+      `ALTER TABLE "conversations" ADD COLUMN "noProgressTurns" INTEGER NOT NULL DEFAULT 0`,
+    );
+    expect(sql).not.toMatch(/DROP|DELETE|UPDATE /i);
+  });
+
+  it("declares noProgressTurns in the schema", () => {
+    const schema = fs.readFileSync(
+      path.join(process.cwd(), "prisma", "schema.prisma"),
+      "utf-8",
+    );
+    expect(schema).toMatch(/noProgressTurns\s+Int\s+@default\(0\)/);
+  });
+});
+
 // O `prisma generate` apaga e recria node_modules/.prisma/client. Rodado no meio da suíte, outro worker do Jest que
 // importe o cliente nesse instante falha com ENOENT em default.js (CI da main em 05/12).
 const CHAMADA_DO_PRISMA_GENERATE =

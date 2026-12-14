@@ -9,6 +9,7 @@ import {
   AbuseRule,
   abuseClosureLogLine,
   getAbuseBadStreakLimit,
+  getAbuseNoProgressTurnsLimit,
   previousLeadContent,
 } from "./abuse-closure";
 
@@ -92,6 +93,10 @@ export class ConversationsService {
       content: m.content,
     }));
 
+    // O limite é lido a cada mensagem e passa ao grafo com o contador: o grafo
+    // só decide, quem grava é este serviço (arquitetura.md).
+    const noProgressLimit = getAbuseNoProgressTurnsLimit();
+
     const agentState = await this.langGraphAgent.processMessage(
       phoneNumber,
       messageHistory,
@@ -101,8 +106,24 @@ export class ConversationsService {
         purchaseReason: conversation.purchaseReason,
         qualified: conversation.qualified,
         funnelStep: conversation.funnelStep,
+        noProgressTurns: conversation.noProgressTurns,
+        noProgressLimit,
       },
     );
+
+    // Encerramento que depende da análise (1 chamada, sem a geração): o grafo
+    // decidiu que a etapa não avançou e o contador alcançou o limite. A
+    // sequência é a da F02 para este turno (a etapa não avançou), o contador
+    // grava o limite e o que a análise extraiu não é gravado (Regras 3 e 5).
+    if (agentState.closureRule === "no_progress") {
+      return this.closeForAbuse(
+        conversation,
+        "no_progress",
+        isBadMessage ? streak : 0,
+        options,
+        noProgressLimit,
+      );
+    }
 
     const updateData: any = {
       name: agentState.name,
@@ -117,6 +138,14 @@ export class ConversationsService {
     // incremento é atômico no banco.
     const stepAdvanced = agentState.funnelStep !== conversation.funnelStep;
     updateData.badStreak = !isBadMessage || stepAdvanced ? 0 : { increment: 1 };
+
+    // O contador de turnos sem avanço olha só a etapa, não a mensagem. Turno em
+    // que o Pinecone falhou não soma nem zera (Regra 3). Vai no mesmo update
+    // da sequência, só no fim do turno sem erro (Regra 4), com incremento
+    // atômico no banco.
+    if (!agentState.pineconeFailed) {
+      updateData.noProgressTurns = stepAdvanced ? 0 : { increment: 1 };
+    }
 
     if (agentState.funnelStep === FunnelStep.qualified) {
       updateData.status = Status.qualified;
@@ -156,23 +185,36 @@ export class ConversationsService {
   }
 
   /**
-   * Encerramento decidido pelo código (Regra 5): o agente não é chamado, então
-   * o turno faz 0 chamadas ao LLM. A resposta é montada com a conversa lida no
-   * início do turno, porque telefone, etapa e variáveis não mudam aqui.
+   * Encerramento por abuso (Regra 5). Decidido pelo código, o agente não é
+   * chamado e o turno faz 0 chamadas ao LLM; em `no_progress` o agente fez só a
+   * análise (1 chamada). A resposta é montada com a conversa lida no início do
+   * turno, porque telefone, etapa e variáveis não mudam aqui.
    */
   private async closeForAbuse(
     conversation: Conversation,
     rule: AbuseRule,
     streak: number,
     options?: ProcessMessageOptions,
+    turns?: number,
   ) {
     const finishedAt = new Date();
-    const closed = await this.conversationService.closeForAbuse(
-      conversation.id,
-      streak,
-      finishedAt,
-      ABUSE_FAREWELL_MESSAGE,
-    );
+    // `turns` só existe no encerramento `no_progress`: o decidido pelo código
+    // (F02) não passa o 5º argumento e o contador de turnos não muda.
+    const closed =
+      turns === undefined
+        ? await this.conversationService.closeForAbuse(
+            conversation.id,
+            streak,
+            finishedAt,
+            ABUSE_FAREWELL_MESSAGE,
+          )
+        : await this.conversationService.closeForAbuse(
+            conversation.id,
+            streak,
+            finishedAt,
+            ABUSE_FAREWELL_MESSAGE,
+            turns,
+          );
     // Outra requisição simultânea já encerrou a conversa: nada foi gravado e
     // não há segundo log nem segundo evento.
     if (!closed) {
@@ -185,6 +227,7 @@ export class ConversationsService {
       funnelStep: conversation.funnelStep,
       rule,
       streak,
+      ...(turns === undefined ? {} : { turns }),
     };
     // Só id, etapa, regra e tamanho da sequência: nunca o conteúdo (Regra 9).
     // A transação já confirmou o encerramento, então uma falha do destino do

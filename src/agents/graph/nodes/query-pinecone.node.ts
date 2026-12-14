@@ -24,6 +24,12 @@ export async function queryPineconeNode(
     // Falha técnica não é rejeição: deixa `qualified` em aberto e mantém o
     // motivo salvo, para a próxima mensagem do usuário tentar a análise de novo.
     logFailure("Falha na consulta ao Pinecone", error);
-    return { qualified: null, response: RAG_UNAVAILABLE_MESSAGE };
+    // `pineconeFailed` avisa o serviço de que o contador de turnos sem avanço
+    // não soma nem zera neste turno (Regra 3).
+    return {
+      qualified: null,
+      response: RAG_UNAVAILABLE_MESSAGE,
+      pineconeFailed: true,
+    };
   }
 }
