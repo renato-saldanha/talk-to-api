@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Body,
+  Req,
   HttpCode,
   HttpException,
   HttpStatus,
@@ -12,6 +13,8 @@ import {
 import { ConversationsService } from "./conversations.service";
 import { CreateMessageDto } from "./dto/create-message.dto";
 import { MessageProtectionGuard } from "./message-protection.guard";
+import { AbuseStrikeService } from "./abuse-strike.service";
+import { buildBlockMessage } from "../services/abuse-block";
 import {
   logFailure,
   mapProviderError,
@@ -20,7 +23,10 @@ import {
 
 @Controller("conversations")
 export class ConversationsController {
-  constructor(private readonly conversationsService: ConversationsService) {}
+  constructor(
+    private readonly conversationsService: ConversationsService,
+    private readonly abuseStrikes: AbuseStrikeService,
+  ) {}
 
   @Post(":phoneNumber/messages")
   // 200 em todo turno processado, inclusive no encerramento por abuso (PRD §6 F02).
@@ -29,12 +35,26 @@ export class ConversationsController {
   async createMessage(
     @Param("phoneNumber") phoneNumber: string,
     @Body() createMessageDto: CreateMessageDto,
+    @Req() req: { headers?: Record<string, unknown>; ip?: string },
   ) {
+    // Ouvinte do encerramento por abuso: registra o strike do IP (F04).
+    const strikes = this.abuseStrikes.forRequest(req);
     try {
-      return await this.conversationsService.processMessage(
+      const response = await this.conversationsService.processMessage(
         phoneNumber,
         createMessageDto.content,
+        strikes.options,
       );
+      // O encerramento que completou o limite de strikes bloqueou o IP: a
+      // resposta leva o sinal e a mesma mensagem do 403 (Regra 7).
+      if (strikes.blocked()) {
+        return {
+          ...response,
+          ipBlocked: true,
+          blockMessage: buildBlockMessage(),
+        };
+      }
+      return response;
     } catch (error) {
       // A mensagem de um erro não traduzido pode trazer o corpo da resposta do provedor: não vai ao cliente.
       const response =

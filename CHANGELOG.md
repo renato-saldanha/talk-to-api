@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- Strikes por IP e bloqueio de 7 dias (só com `DEMO_MODE=1` e IP identificado): cada conversa encerrada por abuso soma 1 strike no hash do IP em `usage_counters` (sem migration), e o 3º strike em 7 dias bloqueia o IP por 7 dias. A resposta do encerramento que bloqueou traz `ipBlocked: true` e `blockMessage`; os envios seguintes do IP recebem `403` com a mesma mensagem, antes de qualquer contador e sem chamar o LLM. A limpeza diária preserva strikes e bloqueios com menos de `ABUSE_BLOCK_DAYS` dias.
+- Variáveis `ABUSE_STRIKES_TO_BLOCK` (padrão 3), `ABUSE_BLOCK_DAYS` (padrão 7) e `CONTACT_EMAIL` (email de contato na mensagem de bloqueio; sem padrão, fora do repositório). Cadastre `CONTACT_EMAIL` na Vercel antes do merge.
 - Encerramento da conversa por abuso: a 3ª mensagem ruim seguida na mesma etapa (repetição ou mensagem sem letras nem números) encerra a conversa com o status `abuse`, uma despedida fixa e 0 chamadas ao LLM no turno. O limite é configurável em `ABUSE_BAD_STREAK` (padrão 3).
 - Coluna `badStreak` em `conversations` e valor `abuse` no enum `Status` (migration aditiva `20261204000000_abuse_bad_streak`; aplicar na Neon antes do merge).
 - Encerramento por turnos sem avanço (regra `no_progress`): o 6º turno seguido sem avanço de etapa, qualquer que seja o conteúdo das mensagens, encerra a conversa com o status `abuse` e a despedida fixa. O turno que encerra faz 1 chamada de chat (a análise), sem a geração da resposta, e não grava os dados extraídos nele. Turno que vai ao Pinecone nunca é encerrado por essa regra, e a falha do Pinecone não muda o contador. O limite é configurável em `ABUSE_NO_PROGRESS_TURNS` (padrão 6; entrada em `.env.example`).
