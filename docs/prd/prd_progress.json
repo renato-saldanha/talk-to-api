@@ -47,13 +47,13 @@
       "priority": 1,
       "wave": 3,
       "dependencies": ["F02"],
-      "status": "fail",
-      "cycles": 0,
-      "failure_reason": "wave 3 team crashed without a final verdict (journal-missing-final-verdict: claude -p stopped the evaluator subagent 10 min after the last turn); not integrated; code kept on feat/F04-strikes-por-ip-e-bloqueio-de-7-dias",
-      "report_path": null,
+      "status": "done",
+      "cycles": 1,
+      "failure_reason": null,
+      "report_path": "docs/F04-strikes-por-ip-e-bloqueio-de-7-dias/eval-report-2026-12-14T01-59-52Z.md",
       "started_at": "2026-12-09T14:31:09Z",
-      "updated_at": "2026-12-09T22:20:21Z",
-      "completed_at": null
+      "updated_at": "2026-12-14T02:35:50Z",
+      "completed_at": "2026-12-14T02:05:27Z"
     },
     "F05": {
       "name": "Encerramento e bloqueio na interface de teste",
