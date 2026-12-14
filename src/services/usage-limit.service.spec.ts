@@ -87,6 +87,15 @@ describe("UsageLimitService", () => {
       ]);
     });
 
+    it("a janela de strikes é estrita: o strike com exatamente ABUSE_BLOCK_DAYS dias não conta", async () => {
+      prisma.$queryRaw.mockResolvedValue([{ strikes: 1 }]);
+
+      await service.recordStrike(HASH, "conv-1", AT);
+
+      const sql = sqlOf(prisma.$queryRaw.mock.calls[0]);
+      expect(sql).toMatch(/AND "updatedAt" > \?\s+AND "updatedAt" > COALESCE/);
+    });
+
     it("grava o bloqueio com o momento do strike quando alcança o limite", async () => {
       prisma.$queryRaw.mockResolvedValue([{ strikes: 3 }]);
 

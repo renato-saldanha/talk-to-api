@@ -137,6 +137,34 @@ describeWithDatabase(title, () => {
     expect(await rowsOf(`abuse-block:${hash}`)).toHaveLength(0);
   });
 
+  // Fronteira da janela (D-05): o strike com exatamente ABUSE_BLOCK_DAYS dias
+  // já não conta; 1 ms mais novo ainda conta. Cobre cada duração, não só 7.
+  it.each([1, 3, 7, 30])(
+    "a janela de strikes é estrita no limite exato de %i dia(s)",
+    async (windowDays) => {
+      process.env.ABUSE_BLOCK_DAYS = String(windowDays);
+      const at = new Date("2026-12-09T14:00:00.000Z");
+      const boundary = new Date(at.getTime() - windowDays * DAY_MS);
+      const justInside = new Date(boundary.getTime() + 1);
+      const exact = nextHash();
+      const inside = nextHash();
+
+      await service.recordStrike(exact, "c1", boundary);
+      await expect(service.recordStrike(exact, "c2", at)).resolves.toEqual({
+        strikes: 1,
+        blocked: false,
+      });
+
+      await service.recordStrike(inside, "c1", justInside);
+      await expect(service.recordStrike(inside, "c2", at)).resolves.toEqual({
+        strikes: 2,
+        blocked: false,
+      });
+      expect(await rowsOf(`abuse-block:${exact}`)).toHaveLength(0);
+      expect(await rowsOf(`abuse-block:${inside}`)).toHaveLength(0);
+    },
+  );
+
   it("libera depois de ABUSE_BLOCK_DAYS dias e zera a contagem", async () => {
     const hash = nextHash();
     const minute = 60 * 1000;
